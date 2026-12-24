@@ -1,16 +1,58 @@
-# React + Vite
+# Frontend — AI Learning Assistant
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Single-page application built with React 19, Vite 8, React Router v7, Tailwind CSS v4, and Axios. Deployed on Cloudflare Pages.
 
-Currently, two official plugins are available:
+For full project overview, architecture, and deployment instructions, see the [root README](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Scripts
 
-## React Compiler
+```bash
+npm run dev       # Start Vite dev server
+npm run build     # Build production bundle into dist/
+npm run preview   # Preview production build locally
+npm run lint      # Run ESLint
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Environment Setup
 
-## Expanding the ESLint configuration
+Copy `.env.example` to `.env` and set your backend URL (no trailing slash):
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+cp .env.example .env
+```
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+## Route Map
+
+All route pages are lazy-loaded via `React.lazy` and `Suspense` in `src/App.jsx`.
+
+| Path | Page | Access |
+| :--- | :--- | :--- |
+| `/login` | `LoginPage` | Public |
+| `/register` | `RegisterPage` | Public |
+| `/forgot-password` | `ForgotPasswordPage` | Public |
+| `/reset-password/:token` | `ResetPasswordPage` | Public |
+| `/dashboard` | `DashboardPage` | Protected |
+| `/documents` | `DocumentListPage` | Protected |
+| `/documents/:id` | `DocumentDetailPage` | Protected |
+| `/flashcards` | `FlashcardsListPage` | Protected |
+| `/documents/:id/flashcards` | `FlashcardPage` | Protected |
+| `/quizzes` | `QuizzesListPage` | Protected |
+| `/quizzes/:quizId` | `QuizTakePage` | Protected |
+| `/quizzes/:quizId/results` | `QuizResultPage` | Protected |
+| `/profile` | `ProfilePage` | Protected |
+| `*` | `NotFoundPage` | Public |
+
+## Folder Summary
+
+- `src/components/ai/` — Document workspace tabs (chat, AI actions, flashcards, quizzes)
+- `src/components/auth/` — Route protection (`ProtectedRoute`)
+- `src/components/common/` — Shared UI primitives (`Modal`, `EmptyState`, `PageHeader`, `MarkdownRenderer`, `Spinner`)
+- `src/components/layout/` — App shell (`AppLayout`, `Header`, `Sidebar`)
+- `src/context/` — Auth state (`AuthContext`)
+- `src/pages/` — Route-level views grouped by feature
+- `src/services/` — Thin domain API modules wrapping `axiosInstance`
+- `src/utils/` — Centralized `apiPaths.js` and configured `axiosInstance.js` (150s timeout for cold starts)
