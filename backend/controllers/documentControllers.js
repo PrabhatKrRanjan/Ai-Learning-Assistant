@@ -2,6 +2,7 @@ import Document from '../models/Document.js';
 import Flashcard from '../models/Flashcard.js';
 import Quiz from '../models/Quiz.js';
 import ChatHistory from '../models/ChatHistory.js';
+import cloudinary, { isCloudinaryConfigured } from '../config/cloudinary.js';
 import { extractTextFromPDF } from '../utils/pdfParser.js';
 import { chunkText } from '../utils/textChunker.js'
 import fs from 'fs/promises';
@@ -37,22 +38,35 @@ export const uploadDocument = async (req, res, next) => {
             })
         }
 
-        // Construct the URL for the uploaded file
+        if (!isCloudinaryConfigured()) {
+            await fs.unlink(req.file.path).catch(() => {});
+            return res.status(500).json({
+                success: false,
+                error: 'Cloudinary is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env',
+                statusCode: 500,
+            });
+        }
 
-        const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 8000}`;
-        const fileUrl = `${baseUrl}/uploads/documents/${req.file.filename}`;
+        // Upload PDF to Cloudinary
+        const uploadResult = await cloudinary.uploader.upload(req.file.path, {
+            folder: 'ai-learning-assistant/documents',
+            resource_type: 'auto',
+            access_mode: 'public',
+        });
 
-        // Create documents record
+        // Create document record with Cloudinary URL
         const document = await Document.create({
             userId: req.user._id,
             title,
             fileName: req.file.originalname,
-            filePath: fileUrl, // Stoe thr URL instead of the local path
+            filePath: uploadResult.secure_url,
+            cloudinaryPublicId: uploadResult.public_id,
+            cloudinaryResourceType: uploadResult.resource_type || 'raw',
             fileSize: req.file.size,
             status: 'processing'
         });
 
-        // Process PDF in background (in production, use a que like Bull)
+        // Process PDF in background from temp file, then clean up temp file
         processPDF(document._id, req.file.path).catch(err => {
             console.error('PDF processing error', err);
         })
@@ -99,6 +113,9 @@ const processPDF = async (documentId, filePath) => {
         } catch (dbError) {
             console.error('Failed to update document status', dbError);
         }
+    } finally {
+        // Always clean up the temporary local file since PDF is stored on Cloudinary
+        await fs.unlink(filePath).catch(() => {});
     }
 };
 
@@ -209,8 +226,16 @@ export const deleteDocument = async (req, res, next) => {
             })
         }
 
-        // Delete file from filesystem using local path derived from stored filename
-        if (document.filePath) {
+        // Delete file from Cloudinary if stored there; otherwise try legacy local path
+        if (document.cloudinaryPublicId) {
+            await cloudinary.uploader
+                .destroy(document.cloudinaryPublicId, {
+                    resource_type: document.cloudinaryResourceType || 'raw',
+                })
+                .catch((err) => {
+                    console.error('Cloudinary delete failed:', err.message);
+                });
+        } else if (document.filePath && !document.filePath.startsWith('http')) {
             const filename = path.basename(document.filePath);
             const localPath = path.join(__dirname, '../uploads/documents', filename);
             await fs.unlink(localPath).catch(() => {});
