@@ -1,37 +1,47 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import LoginPage from './pages/Auth/LoginPage';
-import RegisterPage from './pages/Auth/RegisterPage';
-import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage';
-import ResetPasswordPage from './pages/Auth/ResetPasswordPage';
-import NotFoundPage from './pages/NotFoundPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
-import DashboardPage from './pages/Dashboard/DashboardPage';
-import DocumentListPage from './pages/Documents/DocumentListPage';
-import DocumentDetailPage from './pages/Documents/DocumentDetailPage';
-import FlashcardsListPage from './pages/Flashcards/FlashcardsListPage';
-import FlashcardPage from './pages/Flashcards/FlashcardPage';
-import QuizzesListPage from './pages/Quizzes/QuizzesListPage';
-import QuizTakePage from './pages/Quizzes/QuizTakePage';
-import QuizResultPage from './pages/Quizzes/QuizResultPage';
-import ProfilePage from './pages/Profile/ProfilePage';
+import Spinner from './components/common/Spinner';
 import { useAuth } from './context/AuthContext';
 
+// Lazy-loaded route pages for faster initial load via code splitting
+const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/Auth/ResetPasswordPage'));
+const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage'));
+const DocumentListPage = lazy(() => import('./pages/Documents/DocumentListPage'));
+const DocumentDetailPage = lazy(() => import('./pages/Documents/DocumentDetailPage'));
+const FlashcardsListPage = lazy(() => import('./pages/Flashcards/FlashcardsListPage'));
+const FlashcardPage = lazy(() => import('./pages/Flashcards/FlashcardPage'));
+const QuizzesListPage = lazy(() => import('./pages/Quizzes/QuizzesListPage'));
+const QuizTakePage = lazy(() => import('./pages/Quizzes/QuizTakePage'));
+const QuizResultPage = lazy(() => import('./pages/Quizzes/QuizResultPage'));
+const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
+const PageLoader = () => (
+  <div className="flex items-center justify-center min-h-[60vh]">
+    <Spinner />
+  </div>
+);
+
 const App = () => {
-    const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-emerald-600">Loading...</div>
+        <Spinner />
       </div>
     );
   }
-    
+
   return (
-      <Router>
+    <Router>
+      <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />}  />
+          <Route path="/" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -50,11 +60,11 @@ const App = () => {
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
 
-
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </Router>
-  )
-}
+      </Suspense>
+    </Router>
+  );
+};
 
-export default App
+export default App;

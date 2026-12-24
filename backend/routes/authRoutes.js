@@ -2,6 +2,7 @@ import express from 'express';
 import { body } from 'express-validator';
 import { register, login, getProfile, updateProfile, changePassword, forgotPassword, resetPassword } from '../controllers/authControllers.js'
 import protect from '../middleware/auth.js'
+import { authLimiter } from '../middleware/rateLimiter.js'
 const router = express.Router();
 
 // Validattion middleware
@@ -43,11 +44,11 @@ const resetPasswordValidation = [
         .withMessage('Password must be at least 6 characters'),
 ];
 
-// Public Routes
-router.post('/register', registerValidation, register)
-router.post('/login', loginValidation, login);
-router.post('/forgot-password', forgotPasswordValidation, forgotPassword);
-router.post('/reset-password/:token', resetPasswordValidation, resetPassword);
+// Public Routes (rate-limited)
+router.post('/register', authLimiter, registerValidation, register)
+router.post('/login', authLimiter, loginValidation, login);
+router.post('/forgot-password', authLimiter, forgotPasswordValidation, forgotPassword);
+router.post('/reset-password/:token', authLimiter, resetPasswordValidation, resetPassword);
 
 // Protected Routes
 router.get('/profile', protect, getProfile);
