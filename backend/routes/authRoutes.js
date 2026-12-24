@@ -1,6 +1,6 @@
 import express from 'express';
 import { body } from 'express-validator';
-import { register, login, getProfile, updateProfile, changePassword } from '../controllers/authControllers.js'
+import { register, login, getProfile, updateProfile, changePassword, forgotPassword, resetPassword } from '../controllers/authControllers.js'
 import protect from '../middleware/auth.js'
 const router = express.Router();
 
@@ -30,9 +30,24 @@ const loginValidation = [
         .withMessage('Password is required')
 ];
 
+const forgotPasswordValidation = [
+    body('email')
+        .isEmail()
+        .normalizeEmail()
+        .withMessage('Please provide a valid email'),
+];
+
+const resetPasswordValidation = [
+    body('password')
+        .isLength({ min: 6 })
+        .withMessage('Password must be at least 6 characters'),
+];
+
 // Public Routes
 router.post('/register', registerValidation, register)
 router.post('/login', loginValidation, login);
+router.post('/forgot-password', forgotPasswordValidation, forgotPassword);
+router.post('/reset-password/:token', resetPasswordValidation, resetPassword);
 
 // Protected Routes
 router.get('/profile', protect, getProfile);

@@ -73,9 +73,17 @@ const LoginPage = () => {
 
             {/* Password Field */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative group">
                 <div className={`absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors duration-200 ${focusField === 'password' ? 'text-emerald-500' : 'text-slate-400'}`}>
                   <Lock className="h-5 w-5" strokeWidth={2} />

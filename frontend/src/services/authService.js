@@ -61,12 +61,38 @@ const changePassword = async (passwords) => {
     }
 };
 
+/**
+ * Forgot Password - request reset link via email
+ */
+const forgotPassword = async (email) => {
+    try {
+        const response = await axiosInstance.post(API_PATHS.AUTH.FORGOT_PASSWORD, { email });
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to send reset link. Please try again." };
+    }
+};
+
+/**
+ * Reset Password using token from email
+ */
+const resetPassword = async (token, password) => {
+    try {
+        const response = await axiosInstance.post(API_PATHS.AUTH.RESET_PASSWORD(token), { password });
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to reset password. Please try again." };
+    }
+};
+
 const authService = {
     login,
     register,
     getProfile,
     updateProfile,
-    changePassword
+    changePassword,
+    forgotPassword,
+    resetPassword
 };
 
 export default authService;

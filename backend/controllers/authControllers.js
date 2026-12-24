@@ -1,6 +1,9 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { validationResult } from 'express-validator';
 import User from '../models/User.js';
+import sendEmail from '../utils/sendEmail.js';
+import getFrontendUrl from '../utils/getFrontendUrl.js';
 
 
 // Generate JWT Token
@@ -231,3 +234,135 @@ export const changePassword = async (req, res, next) => {
         next(error)
     }
 }
+
+// @desc    Forgot Password - send reset link via email
+// @route   POST /api/auth/forgot-password
+// @access  Public
+export const forgotPassword = async (req, res, next) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                error: errors.array()[0].msg,
+                statusCode: 400,
+            });
+        }
+
+        const { email } = req.body;
+        const user = await User.findOne({ email });
+
+        const genericResponse = {
+            success: true,
+            message: 'If an account with that email exists, a password reset link has been sent.',
+        };
+
+        if (!user) {
+            return res.status(200).json(genericResponse);
+        }
+
+        // Generate random token and store its SHA-256 hash
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+        user.resetPasswordToken = hashedToken;
+        user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        await user.save({ validateBeforeSave: false });
+
+        const frontendUrl = getFrontendUrl(req);
+        if (!frontendUrl) {
+            return res.status(500).json({
+                success: false,
+                error: 'Could not determine frontend URL for reset link. Please configure FRONTEND_URL.',
+                statusCode: 500,
+            });
+        }
+        const resetUrl = `${frontendUrl}/reset-password/${rawToken}`;
+
+        try {
+            await sendEmail({
+                to: user.email,
+                subject: 'Reset your AI Learning Assistant password',
+                text: `You requested a password reset. Open this link within 15 minutes to reset your password:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+                html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
+                        <h2 style="color: #0f172a; margin-top: 0;">Reset your password</h2>
+                        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+                            You requested a password reset for your <strong>AI Learning Assistant</strong> account.
+                            Click the button below to choose a new password. This link expires in <strong>15 minutes</strong>.
+                        </p>
+                        <a href="${resetUrl}" style="display: inline-block; margin: 16px 0; padding: 12px 24px; background: linear-gradient(to right, #10b981, #14b8a6); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 10px;">
+                            Reset Password
+                        </a>
+                        <p style="color: #64748b; font-size: 12px; word-break: break-all;">
+                            Or copy this link: ${resetUrl}
+                        </p>
+                        <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
+                            If you did not request this, you can safely ignore this email.
+                        </p>
+                    </div>
+                `,
+            });
+        } catch (emailErr) {
+            user.resetPasswordToken = null;
+            user.resetPasswordExpires = null;
+            await user.save({ validateBeforeSave: false });
+            console.error('Reset email send error:', emailErr.message);
+            return res.status(500).json({
+                success: false,
+                error: 'Failed to send reset email. Please try again later.',
+                statusCode: 500,
+            });
+        }
+
+        return res.status(200).json(genericResponse);
+    } catch (error) {
+        next(error);
+    }
+};
+
+// @desc    Reset Password using token
+// @route   POST /api/auth/reset-password/:token
+// @access  Public
+export const resetPassword = async (req, res, next) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                error: errors.array()[0].msg,
+                statusCode: 400,
+            });
+        }
+
+        const { token } = req.params;
+        const { password } = req.body;
+
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        const user = await User.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: Date.now() },
+        }).select('+resetPasswordToken +resetPasswordExpires');
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                error: 'Invalid or expired password reset link.',
+                statusCode: 400,
+            });
+        }
+
+        user.password = password;
+        user.resetPasswordToken = null;
+        user.resetPasswordExpires = null;
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: 'Password has been reset successfully. Please sign in.',
+        });
+    } catch (error) {
+        next(error);
+    }
+};

@@ -30,6 +30,7 @@ const FlashcardTab = ({ documentId }) => {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSets();
   }, [documentId]);
 
