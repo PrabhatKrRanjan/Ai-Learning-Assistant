@@ -212,7 +212,6 @@ export const changePassword = async (req, res, next) => {
 
         // Check password
         const isMatch = await user.matchPassword(currentPassword)
-        console.log('Password loaded?=======>>>>>>>', !!user.password);
 
         if(!isMatch) {
             return res.status(401).json({

@@ -212,8 +212,6 @@ export const getQuizResults = async (req, res, next) => {
             userId: req.user._id
         }).populate('documentId', 'title')
 
-        console.log('quiz----->>>>>', quiz)
-
         if (!quiz) {
             return res.status(404).json({
                 success: false,

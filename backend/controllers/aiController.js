@@ -320,9 +320,7 @@ export const getChatHistory = async (req, res, next) => {
     const chatHistory = await ChatHistory.findOne({
       userId: req.user._id,
       documentId: documentId,
-    }).select('messages'); // Ony retrive the messages array
-
-    console.log('chatHistory------>>>', chatHistory)
+    }).select('messages'); // Only retrieve the messages array
 
     if (!chatHistory) {
         return res.status(200).json({

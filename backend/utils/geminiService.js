@@ -195,7 +195,6 @@ export const chatWithContext = async (question, chunks) => {
             model: "gemini-2.5-flash",
             contents: prompt,
         });
-        // console.log('response-------->>>>>>>>>', response);
         const generatedText = response.text || "";
         return generatedText;
     } catch (error) {
