@@ -27,9 +27,45 @@ export const getDashboard = async (req, res, next) => {
             starredFlashcards += set.cards.filter(c => c.isStarred).length;
         })
 
+        const normalizeAnswer = (answer, options = []) => {
+            if (!answer || typeof answer !== 'string') return '';
+            const trimmed = answer.trim();
+            const labelOnly = trimmed.match(/^Q\s*([1-4])$/i);
+            if (labelOnly) {
+                const idx = parseInt(labelOnly[1], 10) - 1;
+                if (options[idx]) return options[idx].trim();
+            }
+            const stripped = trimmed
+                .replace(/^Q\s*[1-4]\s*[:.)-]\s*/i, '')
+                .replace(/^option\s*[1-4]\s*[:.)-]\s*/i, '')
+                .trim();
+            const matched = options.find(
+                (opt) => typeof opt === 'string' && opt.trim().toLowerCase() === stripped.toLowerCase()
+            );
+            return matched ? matched.trim() : stripped;
+        };
+
+        const computeQuizScore = (quiz) => {
+            if (!quiz?.completedAt || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+                return quiz?.score || 0;
+            }
+            const total = quiz.totalQuestions || quiz.questions.length;
+            let correctCount = 0;
+            quiz.questions.forEach((q, idx) => {
+                const userAnswer = quiz.userAnswers?.find((a) => a.questionIndex === idx);
+                const c = normalizeAnswer(q.correctAnswer, q.options);
+                const s = normalizeAnswer(userAnswer?.selectedAnswer, q.options);
+                if (s && c && s.toLowerCase() === c.toLowerCase()) correctCount++;
+            });
+            return Math.round((correctCount / total) * 100);
+        };
+
         // Get quiz statistics
-        const quizzes = await Quiz.find({ userId, completedAt: { $ne: null } })
-        const averageScore = quizzes.length > 0 ? Math.round(quizzes.reduce((sum, q) => sum + q.score , 0) / quizzes.length) : 0;
+        const quizzes = await Quiz.find({ userId, completedAt: { $ne: null } });
+        const averageScore =
+            quizzes.length > 0
+                ? Math.round(quizzes.reduce((sum, q) => sum + computeQuizScore(q), 0) / quizzes.length)
+                : 0;
 
         // Recent activity
         const recentDocuments = await Document.find({ userId })
@@ -37,17 +73,44 @@ export const getDashboard = async (req, res, next) => {
         .limit(5)
         .select('title fileName lastAccessed status');
 
-        const recentQuizzes = await Quiz.find({ userId })
+        const recentQuizzesRaw = await Quiz.find({ userId })
         .sort( { createdAt: -1 })
         .limit(5)
-        .populate('documentId', 'title')
-        .select('title fileName totalQuestions completedAt');
+        .populate('documentId', 'title');
 
-        // Study streak (simplified - in production, track daily activity)
-        const studyStreak = Math.floor(Math.random() * 7) + 1; // Mock Data
+        const recentQuizzes = recentQuizzesRaw.map((q) => ({
+            _id: q._id,
+            title: q.title,
+            documentId: q.documentId,
+            totalQuestions: q.totalQuestions || q.questions?.length || 0,
+            score: q.completedAt ? computeQuizScore(q) : 0,
+            createdAt: q.createdAt,
+            completedAt: q.completedAt,
+        }));
+
+        // Study streak computed from distinct consecutive activity days (documents & completed quizzes)
+        const activityDates = new Set();
+        recentDocuments.forEach(d => {
+            if (d.lastAccessed) activityDates.add(new Date(d.lastAccessed).toISOString().slice(0, 10));
+        });
+        quizzes.forEach(q => {
+            if (q.completedAt) activityDates.add(new Date(q.completedAt).toISOString().slice(0, 10));
+        });
+        let studyStreak = 0;
+        const today = new Date();
+        for (let i = 0; i < 365; i++) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const key = d.toISOString().slice(0, 10);
+            if (activityDates.has(key)) {
+                studyStreak++;
+            } else if (i > 0) {
+                break;
+            }
+        }
 
         res.status(200).json({
-            success: false,
+            success: true,
             data: {
                 overview: {
                     totalDocuments,
@@ -61,7 +124,7 @@ export const getDashboard = async (req, res, next) => {
                     studyStreak
                 },
                 recentActivity: {
-                    document: recentDocuments,
+                    documents: recentDocuments,
                     quizzes: recentQuizzes
                 }
             }

@@ -1,11 +1,16 @@
-import { count } from 'console';
 import Document from '../models/Document.js';
 import Flashcard from '../models/Flashcard.js';
 import Quiz from '../models/Quiz.js';
+import ChatHistory from '../models/ChatHistory.js';
 import { extractTextFromPDF } from '../utils/pdfParser.js';
 import { chunkText } from '../utils/textChunker.js'
 import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import mongoose from 'mongoose';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // @desc    Upload PDF document
 // @route   POST /documents/upload
@@ -84,13 +89,7 @@ const processPDF = async (documentId, filePath) => {
             status: 'ready'
         });
 
-        try {
-            await fs.unlink(filePath);
-        } catch (cleanupError) {
-            console.error('File cleanup failed', cleanupError);
-        }
-
-        console.log(`Document ${documentId} processed successful`)
+        console.log(`Document ${documentId} processed successfully`)
     } catch (error) {
         console.error(`Error processing document ${documentId}`, error)
         try {
@@ -200,18 +199,29 @@ export const getDocument = async (req, res, next) => {
 // @access  Private
 export const deleteDocument = async (req, res, next) => {
     try {
-        const document = Document.findOne({ _id: req.params.id, userId: req.user._id });
+        const document = await Document.findOne({ _id: req.params.id, userId: req.user._id });
 
         if (!document) {
-            return res.status(400).json({
+            return res.status(404).json({
                 success: false,
                 error: "Document not found",
-                statusCode: 400
+                statusCode: 404
             })
         }
 
-        // Delete file from filesystem
-        await fs.unlink(document.filePath).catch(()=>{});
+        // Delete file from filesystem using local path derived from stored filename
+        if (document.filePath) {
+            const filename = path.basename(document.filePath);
+            const localPath = path.join(__dirname, '../uploads/documents', filename);
+            await fs.unlink(localPath).catch(() => {});
+        }
+
+        // Cascade delete associated flashcards, quizzes, and chat history
+        await Promise.all([
+            Flashcard.deleteMany({ documentId: document._id, userId: req.user._id }),
+            Quiz.deleteMany({ documentId: document._id, userId: req.user._id }),
+            ChatHistory.deleteMany({ documentId: document._id, userId: req.user._id }),
+        ]);
 
         // Delete document
         await document.deleteOne();
@@ -222,7 +232,6 @@ export const deleteDocument = async (req, res, next) => {
         })
 
     } catch (error) {
-        // Clean up file on error
         next(error)
     }
 }

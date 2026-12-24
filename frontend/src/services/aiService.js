@@ -36,11 +36,11 @@ const generateSummary = async (documentId) => {
     }
 };
 
-const chat = async (documentId, message) => {
+const chat = async (documentId, question) => {
     try {
         const response = await axiosInstance.post(API_PATHS.AI.CHAT, { 
             documentId, 
-            message 
+            question 
         });
         return response.data;
     } catch (error) {

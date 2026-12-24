@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 
 
@@ -14,15 +15,25 @@ const generateToken = (id) => {
 // @access  Public
 export const register = async (req, res, next) => {
     try {
-        const { username, email, password } = req.body;
-
-        // Chek if user exists
-        const userExists = await User.findOne({ $or: [{ email }]})
-        if(userExists) {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
             return res.status(400).json({
                 success: false,
-                error: userExists.email === email ? "Email alredy registered" : "Username alredy taken",
-            })
+                error: errors.array()[0].msg,
+                statusCode: 400,
+            });
+        }
+
+        const { username, email, password } = req.body;
+
+        // Check if user exists
+        const userExists = await User.findOne({ $or: [{ email }, { username }] });
+        if (userExists) {
+            return res.status(400).json({
+                success: false,
+                error: userExists.email === email ? "Email already registered" : "Username already taken",
+                statusCode: 400,
+            });
         }
 
         // Create user
@@ -56,6 +67,15 @@ export const register = async (req, res, next) => {
 // @access  Public
 export const login = async (req, res, next) => {
     try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                error: errors.array()[0].msg,
+                statusCode: 400,
+            });
+        }
+
         const { email, password } = req.body;
         // Validate input 
         if (!email || !password) {
@@ -119,9 +139,8 @@ export const getProfile = async (req, res, next) => {
                 username: user.username,
                 email: user.email,
                 profileImage: user.profileImage,
-                createdAt: user.profileImage,
+                createdAt: user.createdAt,
                 updatedAt: user.updatedAt,
-                createdAt: user.createdAt
             },
         });
     } catch (error) {
@@ -193,6 +212,7 @@ export const changePassword = async (req, res, next) => {
         if(!isMatch) {
             return res.status(401).json({
                 success: false,
+                error: "Current password is incorrect",
                 message: "Current password is incorrect",
                 statusCode: 401,
             })

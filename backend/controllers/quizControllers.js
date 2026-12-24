@@ -1,5 +1,65 @@
 import Quiz from '../models/Quiz.js';
 
+// Normalize answer strings (strips accidental prefixes like "Q2:", "Option 1:", etc.)
+const normalizeAnswer = (answer, options = []) => {
+    if (!answer || typeof answer !== 'string') return '';
+    const trimmed = answer.trim();
+
+    const labelOnly = trimmed.match(/^Q\s*([1-4])$/i);
+    if (labelOnly) {
+        const idx = parseInt(labelOnly[1], 10) - 1;
+        if (options[idx]) return options[idx].trim();
+    }
+
+    const stripped = trimmed
+        .replace(/^Q\s*[1-4]\s*[:.)-]\s*/i, '')
+        .replace(/^option\s*[1-4]\s*[:.)-]\s*/i, '')
+        .trim();
+
+    const matchedOption = options.find(
+        (opt) => typeof opt === 'string' && opt.trim().toLowerCase() === stripped.toLowerCase()
+    );
+    return matchedOption ? matchedOption.trim() : stripped;
+};
+
+// @desc    Get all quizzes for the logged-in user
+// @routes  GET /api/quizzes
+// @access  Private
+export const getAllQuizzes = async (req, res, next) => {
+    try {
+        const quizzes = await Quiz.find({ userId: req.user._id })
+            .populate('documentId', 'title fileName')
+            .sort({ createdAt: -1 });
+
+        // Ensure scores reflect normalized answers for any older quizzes
+        const data = quizzes.map((quiz) => {
+            const obj = quiz.toObject();
+            if (obj.completedAt && Array.isArray(obj.questions) && obj.questions.length > 0) {
+                const total = obj.totalQuestions || obj.questions.length;
+                let correctCount = 0;
+                obj.questions.forEach((q, idx) => {
+                    const userAnswer = obj.userAnswers?.find((a) => a.questionIndex === idx);
+                    const normalizedCorrect = normalizeAnswer(q.correctAnswer, q.options);
+                    const normalizedSelected = normalizeAnswer(userAnswer?.selectedAnswer, q.options);
+                    if (normalizedSelected && normalizedSelected.toLowerCase() === normalizedCorrect.toLowerCase()) {
+                        correctCount++;
+                    }
+                });
+                obj.score = Math.round((correctCount / total) * 100);
+            }
+            return obj;
+        });
+
+        res.status(200).json({
+            success: true,
+            count: data.length,
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // @desc    Get all quizzes for a document
 // @routes  GET /api/quizzes/:documentId
 // @access  Private
@@ -33,7 +93,7 @@ export const getQuizById = async (req, res, next) => {
         });
 
         if (!quiz) {
-            res.status(404).json({
+            return res.status(404).json({
                 success: false,
                 error: 'Quiz not found',
                 statusCode: 404,
@@ -56,11 +116,11 @@ export const submitQuiz = async (req, res, next) => {
     try {
         const { answers } = req.body;
 
-         if (!Array.isArray(answers)) {
-            res.status(404).json({
+        if (!Array.isArray(answers)) {
+            return res.status(400).json({
                 success: false,
                 error: 'Please provide answers array',
-                statusCode: 404,
+                statusCode: 400,
             })
         }
 
@@ -70,7 +130,7 @@ export const submitQuiz = async (req, res, next) => {
         });
 
         if (!quiz) {
-            res.status(404).json({
+            return res.status(404).json({
                 success: false,
                 error: 'Quiz not found',
                 statusCode: 404,
@@ -79,9 +139,9 @@ export const submitQuiz = async (req, res, next) => {
 
         // Check if completed
         if (quiz.completedAt) {
-            res.status(400).json({
+            return res.status(400).json({
                 success: false,
-                error: 'Quiz alredy completed',
+                error: 'Quiz already completed',
                 statusCode: 400,
             })
         }
@@ -95,21 +155,28 @@ export const submitQuiz = async (req, res, next) => {
 
             if (questionIndex < quiz.questions.length) {
                 const question = quiz.questions[questionIndex];
-                const isCorrect = selectedAnswer === question.correctAnswer;
+                const normalizedCorrect = normalizeAnswer(question.correctAnswer, question.options);
+                const normalizedSelected = normalizeAnswer(selectedAnswer, question.options);
+                const isCorrect = Boolean(
+                    normalizedSelected &&
+                    normalizedCorrect &&
+                    normalizedSelected.toLowerCase() === normalizedCorrect.toLowerCase()
+                );
 
                 if (isCorrect) correctCount++
 
                 userAnswers.push({
                     questionIndex,
-                    selectedAnswer,
+                    selectedAnswer: normalizedSelected || selectedAnswer,
                     isCorrect,
                     answeredAt: new Date(),
                 });
             }
         });
 
-        // Calculate socre 
-        const score  = Math.round((correctCount / quiz.totalQuestions) * 100);
+        // Calculate score 
+        const total = quiz.totalQuestions || quiz.questions.length || 1;
+        const score = Math.round((correctCount / total) * 100);
 
         // Update quiz
         quiz.userAnswers = userAnswers;
@@ -148,7 +215,7 @@ export const getQuizResults = async (req, res, next) => {
         console.log('quiz----->>>>>', quiz)
 
         if (!quiz) {
-            res.status(404).json({
+            return res.status(404).json({
                 success: false,
                 error: 'Quiz not found',
                 statusCode: 404,
@@ -157,27 +224,40 @@ export const getQuizResults = async (req, res, next) => {
 
         // Check if completed
         if (!quiz.completedAt) {
-            res.status(400).json({
+            return res.status(400).json({
                 success: false,
                 error: 'Quiz not completed yet',
                 statusCode: 400,
             })
         }
 
-        // Build detailed result
+        // Build detailed result with normalized answer comparison
+        let correctCount = 0;
         const detailedResults = quiz.questions.map((question, index) => {
-            const userAnswer = quiz.userAnswers.find(a => a.questionIndex === index)
+            const userAnswer = quiz.userAnswers.find(a => a.questionIndex === index);
+            const normalizedCorrect = normalizeAnswer(question.correctAnswer, question.options);
+            const normalizedSelected = normalizeAnswer(userAnswer?.selectedAnswer, question.options);
+            const isCorrect = Boolean(
+                normalizedSelected &&
+                normalizedCorrect &&
+                normalizedSelected.toLowerCase() === normalizedCorrect.toLowerCase()
+            );
+
+            if (isCorrect) correctCount++;
 
             return {
                 questionIndex: index,
                 question: question.question,
                 options: question.options,
-                correctAnswer: question.correctAnswer,
-                selectedAnswer: userAnswer?.selectedAnswer || null,
-                isCorrect: userAnswer?.isCorrect || false,
-                explanaton: question.explanation
-            }
-        })
+                correctAnswer: normalizedCorrect,
+                selectedAnswer: normalizedSelected || userAnswer?.selectedAnswer || null,
+                isCorrect,
+                explanation: question.explanation
+            };
+        });
+
+        const total = quiz.totalQuestions || quiz.questions.length || 1;
+        const computedScore = Math.round((correctCount / total) * 100);
 
         res.status(200).json({
             success: true,
@@ -185,8 +265,9 @@ export const getQuizResults = async (req, res, next) => {
                 id: quiz._id,
                 title: quiz.title,
                 document: quiz.documentId,
-                score: quiz.score,
-                totalQuestions: quiz.totalQuestions,
+                score: computedScore,
+                correctCount,
+                totalQuestions: total,
                 completedAt: quiz.completedAt,
             },
             results: detailedResults,
@@ -208,7 +289,7 @@ export const deleteQuiz = async (req, res, next) => {
         });
 
         if (!quiz) {
-            res.status(404).json({
+            return res.status(404).json({
                 success: false,
                 error: 'Quiz not found',
                 statusCode: 404,
@@ -219,7 +300,7 @@ export const deleteQuiz = async (req, res, next) => {
 
         res.status(200).json({
             success: true,
-            error: 'Quiz deleted successfully',
+            message: 'Quiz deleted successfully',
             statusCode: 200,
         })
 

@@ -35,9 +35,14 @@ axiosInstance.interceptors.response.use(
 
             if (status === 401) {
                 console.error("Session expired. Please login again.");
-                // Optional: Redirect to login or clear token
-                // localStorage.removeItem("token");
-                // window.location.href = "/login";
+                const isAuthPage =
+                    window.location.pathname === "/login" ||
+                    window.location.pathname === "/register";
+                if (!isAuthPage) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("user");
+                    window.location.href = "/login";
+                }
             } 
             else if (status === 500) {
                 console.error("Server error. Please try again later.");

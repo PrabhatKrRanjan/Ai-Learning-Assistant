@@ -2,6 +2,18 @@ import axiosInstance from "../utils/axiosInstance";
 import { API_PATHS } from "../utils/apiPaths";
 
 /**
+ * Get all quizzes for the logged-in user
+ */
+const getAllQuizzes = async () => {
+    try {
+        const response = await axiosInstance.get(API_PATHS.QUIZZES.GET_ALL_QUIZZES);
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to fetch quizzes. Please try again." };
+    }
+};
+
+/**
  * Get all quizzes for a specific document
  */
 const getQuizzesForDocument = async (documentId) => {
@@ -62,6 +74,7 @@ const deleteQuiz = async (id) => {
 };
 
 const quizService = {
+    getAllQuizzes,
     getQuizzesForDocument,
     getQuizById,
     submitQuiz,

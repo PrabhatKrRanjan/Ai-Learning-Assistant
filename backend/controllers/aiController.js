@@ -21,16 +21,16 @@ export const generateFlashcards = async (req, res, next) => {
             statusCode: 400,
         });
     }
-    const document = await Document.findById({
+    const document = await Document.findOne({
         _id: documentId,
         userId: req.user._id,
         status: 'ready'
     });
  
-     if (!documentId) {
+     if (!document) {
         return res.status(404).json({ 
             success: false,
-            error: 'Document not found',
+            error: 'Document not found or not ready',
             statusCode: 404,
         });
     }
@@ -78,11 +78,15 @@ export const generateQuiz = async (req, res, next) => {
         });
     }
 
-    const document = await Document.findById(documentId);
+    const document = await Document.findOne({
+        _id: documentId,
+        userId: req.user._id,
+        status: 'ready'
+    });
     if (!document) {
         return res.status(404).json({ 
             success: false,
-            error: 'Document not found',
+            error: 'Document not found or not ready',
             statusCode: 404
         });
     }
@@ -192,8 +196,8 @@ export const chat = async (req, res, next) => {
     }
 
     // Find relevant chunks for better context
-    const relevantChunks = await findRelevantChunks(document.chunks, question, 3);
-    const chunkIndices = relevantChunks.map(c => c.chunkIndices)
+    const relevantChunks = findRelevantChunks(document.chunks, question, 3);
+    const chunkIndices = relevantChunks.map(c => c.chunkIndex);
 
     // Get or create chat history
     let chatHistory = await ChatHistory.findOne({
@@ -302,7 +306,7 @@ export const explainConcept = async (req, res, next) => {
  */
 export const getChatHistory = async (req, res, next) => {
   try {
-    const { documentId } = req.body;
+    const { documentId } = req.params;
 
     if (!documentId) {
         return res.status(400).json({

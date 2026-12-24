@@ -14,7 +14,7 @@ const ProtectedRoute = () => {
       <Outlet />
     </AppLayout>
   ) : (
-    <Navigate to="login" replace />
+    <Navigate to="/login" replace />
   );
 };
 

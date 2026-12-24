@@ -85,7 +85,7 @@ export const generateQuiz = async (text, numQuestions = 5) => {
     Q2: [Option 2]
     Q3: [Option 3]
     Q4: [Option 4]
-    C: [Correct option, exactly written above]
+    C: [Exact text of the correct option ONLY, without the Q1:/Q2:/Q3:/Q4: prefix]
     E: [Brief explanation]
     D: [Difficulty level: easy, medium, or hard]
 
@@ -128,7 +128,26 @@ export const generateQuiz = async (text, numQuestions = 5) => {
             }
 
             if (question && options.length >= 2 && correctAnswer) {
-                questions.push({ question, options, correctAnswer, explanation, difficulty });
+                // Strip any accidental leading prefix like "Q2:", "Q2.", "Option 2:", "B:"
+                const stripped = correctAnswer
+                    .replace(/^(?:Q\s*([1-4])\s*[:.)-]\s*)/i, '')
+                    .replace(/^(?:option\s*[1-4]\s*[:.)-]\s*)/i, '')
+                    .trim();
+
+                let normalizedCorrect = stripped;
+                // If Gemini returned only the label like "Q2", match to option index
+                const labelMatch = correctAnswer.match(/^Q\s*([1-4])$/i);
+                if (labelMatch) {
+                    const idx = parseInt(labelMatch[1], 10) - 1;
+                    if (options[idx]) normalizedCorrect = options[idx];
+                } else {
+                    const exactOpt = options.find(
+                        (opt) => opt.trim().toLowerCase() === stripped.toLowerCase()
+                    );
+                    if (exactOpt) normalizedCorrect = exactOpt;
+                }
+
+                questions.push({ question, options, correctAnswer: normalizedCorrect, explanation, difficulty });
             }
         }
 

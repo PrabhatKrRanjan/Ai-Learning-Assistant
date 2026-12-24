@@ -1,4 +1,4 @@
-export const BASE_URL = "http://localhost:8000";
+export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export const API_PATHS = {
   AUTH: {
@@ -35,6 +35,7 @@ export const API_PATHS = {
   },
 
   QUIZZES: {
+    GET_ALL_QUIZZES: "/api/quizzes",
     GET_QUIZZES_FOR_DOC: (documentId) => `/api/quizzes/${documentId}`,
     GET_QUIZ_BY_ID: (id) => `/api/quizzes/quiz/${id}`,
     SUBMIT_QUIZ: (id) => `/api/quizzes/${id}/submit`,

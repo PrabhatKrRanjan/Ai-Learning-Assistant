@@ -27,7 +27,7 @@ connectDB();
 // Middleware
 app.use(cors({
     origin: "*",
-    method: ["GET","POST","PUT","DELETE"],
+    methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
 }));
@@ -45,7 +45,6 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/progress', progressRoutes);
 
-app.use(errorHandler);
 // 404 handler
 app.use((req, res) => {
     res.status(404).json({
@@ -54,6 +53,8 @@ app.use((req, res) => {
         statusCode: 404,
     });
 });
+
+app.use(errorHandler);
 
 // Serve static files from the React app
 // app.use(express.static(path.join(__dirname, '../client/build')));

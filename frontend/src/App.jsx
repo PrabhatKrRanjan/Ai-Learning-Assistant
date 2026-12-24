@@ -9,6 +9,7 @@ import DocumentListPage from './pages/Documents/DocumentListPage';
 import DocumentDetailPage from './pages/Documents/DocumentDetailPage';
 import FlashcardsListPage from './pages/Flashcards/FlashcardsListPage';
 import FlashcardPage from './pages/Flashcards/FlashcardPage';
+import QuizzesListPage from './pages/Quizzes/QuizzesListPage';
 import QuizTakePage from './pages/Quizzes/QuizTakePage';
 import QuizResultPage from './pages/Quizzes/QuizResultPage';
 import ProfilePage from './pages/Profile/ProfilePage';
@@ -36,10 +37,11 @@ const App = () => {
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/documents" element={<DocumentListPage />} />
-            <Route path="/documrnts/;id" element={<DocumentDetailPage />} />
+            <Route path="/documents/:id" element={<DocumentDetailPage />} />
             <Route path="/flashcards" element={<FlashcardsListPage />} />
             <Route path="/documents/:id/flashcards" element={<FlashcardPage />} />
-            <Route path="/quizzes/;quizId" element={<QuizTakePage />} />
+            <Route path="/quizzes" element={<QuizzesListPage />} />
+            <Route path="/quizzes/:quizId" element={<QuizTakePage />} />
             <Route path="/quizzes/:quizId/results" element={<QuizResultPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
