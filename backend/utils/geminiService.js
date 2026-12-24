@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 dotenv.config();
 
@@ -18,53 +18,48 @@ if (!process.env.GEMINI_API_KEY) {
  */
 export const generateFlashcards = async (text, count = 10) => {
     const prompt = `Generate exactly ${count} educational flashcards from the following text.
-    Format each flashcard as:
-    Q: [Clear, specific question]
-    A: [Concise, accurate answer]
-    D: [Difficulty level: easy, medium, or hard]
+Each flashcard must have a clear, specific question, a concise accurate answer, and a difficulty level ("easy", "medium", or "hard").
 
-    Separate each flashcards with "---"
-
-    Text:
-    ${text.substring(0, 15000)}`;
+Text:
+${text.substring(0, 15000)}`;
 
     try {
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",           // Changed to stable model
+            model: "gemini-2.5-flash",
             contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: Type.ARRAY,
+                    items: {
+                        type: Type.OBJECT,
+                        properties: {
+                            question: { type: Type.STRING },
+                            answer: { type: Type.STRING },
+                            difficulty: {
+                                type: Type.STRING,
+                                enum: ["easy", "medium", "hard"],
+                            },
+                        },
+                        required: ["question", "answer", "difficulty"],
+                    },
+                },
+            },
         });
 
-        const generatedText = response.text || "";
+        const parsed = JSON.parse(response.text || "[]");
+        if (!Array.isArray(parsed)) return [];
 
-        const flashcards = [];
-        const cards = generatedText.split("---").filter((c) => c.trim().length > 0);
-
-        for (const card of cards) {
-            const lines = card.trim().split("\n");
-            let question = "",
-                answer = "",
-                difficulty = "medium";
-
-            for (const line of lines) {
-                const trimmed = line.trim();
-                if (trimmed.startsWith("Q:")) {
-                    question = trimmed.substring(2).trim();
-                } else if (trimmed.startsWith("A:")) {
-                    answer = trimmed.substring(2).trim();
-                } else if (trimmed.startsWith("D:")) {
-                    const diff = trimmed.substring(2).trim().toLowerCase();
-                    if (["easy", "medium", "hard"].includes(diff)) {
-                        difficulty = diff;
-                    }
-                }
-            }
-
-            if (question && answer) {
-                flashcards.push({ question, answer, difficulty });
-            }
-        }
-
-        return flashcards.slice(0, count);
+        return parsed
+            .filter((card) => card?.question?.trim() && card?.answer?.trim())
+            .map((card) => ({
+                question: card.question.trim(),
+                answer: card.answer.trim(),
+                difficulty: ["easy", "medium", "hard"].includes(card.difficulty)
+                    ? card.difficulty
+                    : "medium",
+            }))
+            .slice(0, count);
     } catch (error) {
         console.error("Gemini API error (generateFlashcards):", error);
         throw new Error("Failed to generate flashcards");
@@ -75,83 +70,76 @@ export const generateFlashcards = async (text, count = 10) => {
  * Generate quiz questions
  * @params {string} text - Document text
  * @params {number} numQuestions - Number of questions
- * @returns {Promise<Array<{question: string, options: Array, correctAnswers: string, explanation: string, difficulty: string }>>}
+ * @returns {Promise<Array<{question: string, options: Array, correctAnswer: string, explanation: string, difficulty: string }>>}
  */
 export const generateQuiz = async (text, numQuestions = 5) => {
     const prompt = `Generate exactly ${numQuestions} multiple choice questions from the following text.
-    Format each question as:
-    Q: [Question]
-    Q1: [Option 1]
-    Q2: [Option 2]
-    Q3: [Option 3]
-    Q4: [Option 4]
-    C: [Exact text of the correct option ONLY, without the Q1:/Q2:/Q3:/Q4: prefix]
-    E: [Brief explanation]
-    D: [Difficulty level: easy, medium, or hard]
+Each question must have:
+- exactly 4 distinct answer options
+- correctAnswer set to the EXACT text of one of those 4 options
+- a brief explanation
+- difficulty ("easy", "medium", or "hard")
 
-    Separate each question with "---"
-
-    Text:
-    ${text.substring(0, 15000)}`;
+Text:
+${text.substring(0, 15000)}`;
 
     try {
         const response = await ai.models.generateContent({
             model: "gemini-2.5-flash",
             contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: Type.ARRAY,
+                    items: {
+                        type: Type.OBJECT,
+                        properties: {
+                            question: { type: Type.STRING },
+                            options: {
+                                type: Type.ARRAY,
+                                items: { type: Type.STRING },
+                            },
+                            correctAnswer: { type: Type.STRING },
+                            explanation: { type: Type.STRING },
+                            difficulty: {
+                                type: Type.STRING,
+                                enum: ["easy", "medium", "hard"],
+                            },
+                        },
+                        required: ["question", "options", "correctAnswer", "explanation", "difficulty"],
+                    },
+                },
+            },
         });
 
-        const generatedText = response.text || "";
+        const parsed = JSON.parse(response.text || "[]");
+        if (!Array.isArray(parsed)) return [];
 
-        const questions = [];
-        const questionBlocks = generatedText.split("---").filter(c => c.trim().length > 0);
-
-        for (const block of questionBlocks) {
-            const lines = block.trim().split('\n');
-            let question = '', options = [], correctAnswer = '', explanation = '', difficulty = 'medium';
-
-            for (const line of lines) {
-                const trimmed = line.trim();
-                if (trimmed.startsWith('Q:')) {
-                    question = trimmed.substring(2).trim();
-                } else if (trimmed.match(/^Q[1-4]:/)) {
-                    options.push(trimmed.substring(3).trim());
-                } else if (trimmed.startsWith('C:')) {
-                    correctAnswer = trimmed.substring(2).trim();
-                } else if (trimmed.startsWith('E:')) {
-                    explanation = trimmed.substring(2).trim();
-                } else if (trimmed.startsWith('D:')) {
-                    const diff = trimmed.substring(2).trim().toLowerCase();
-                    if (['easy', 'medium', 'hard'].includes(diff)) {
-                        difficulty = diff;
-                    }
-                }
-            }
-
-            if (question && options.length >= 2 && correctAnswer) {
-                // Strip any accidental leading prefix like "Q2:", "Q2.", "Option 2:", "B:"
-                const stripped = correctAnswer
-                    .replace(/^(?:Q\s*([1-4])\s*[:.)-]\s*)/i, '')
-                    .replace(/^(?:option\s*[1-4]\s*[:.)-]\s*)/i, '')
-                    .trim();
-
-                let normalizedCorrect = stripped;
-                // If Gemini returned only the label like "Q2", match to option index
-                const labelMatch = correctAnswer.match(/^Q\s*([1-4])$/i);
-                if (labelMatch) {
-                    const idx = parseInt(labelMatch[1], 10) - 1;
-                    if (options[idx]) normalizedCorrect = options[idx];
-                } else {
-                    const exactOpt = options.find(
-                        (opt) => opt.trim().toLowerCase() === stripped.toLowerCase()
-                    );
-                    if (exactOpt) normalizedCorrect = exactOpt;
-                }
-
-                questions.push({ question, options, correctAnswer: normalizedCorrect, explanation, difficulty });
-            }
-        }
-
-        return questions.slice(0, numQuestions);
+        return parsed
+            .filter(
+                (q) =>
+                    q?.question?.trim() &&
+                    Array.isArray(q.options) &&
+                    q.options.length === 4 &&
+                    q.correctAnswer?.trim()
+            )
+            .map((q) => {
+                const options = q.options.map((opt) => opt.trim());
+                const rawCorrect = q.correctAnswer.trim();
+                const matchedOption = options.find(
+                    (opt) => opt.toLowerCase() === rawCorrect.toLowerCase()
+                );
+                return {
+                    question: q.question.trim(),
+                    options,
+                    correctAnswer: matchedOption || rawCorrect,
+                    explanation: (q.explanation || "").trim(),
+                    difficulty: ["easy", "medium", "hard"].includes(q.difficulty)
+                        ? q.difficulty
+                        : "medium",
+                };
+            })
+            .slice(0, numQuestions);
     } catch (error) {
         console.error('Gemini API error (generateQuiz):', error);
         throw new Error('Failed to generate quiz');
@@ -207,7 +195,7 @@ export const chatWithContext = async (question, chunks) => {
             model: "gemini-2.5-flash",
             contents: prompt,
         });
-        console.log('response-------->>>>>>>>>', response);
+        // console.log('response-------->>>>>>>>>', response);
         const generatedText = response.text || "";
         return generatedText;
     } catch (error) {

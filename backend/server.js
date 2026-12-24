@@ -25,8 +25,23 @@ const app = express();
 connectDB();
 
 // Middleware
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+
 app.use(cors({
-    origin: "*",
+    origin: (origin, callback) => {
+        // Allow requests with no Origin header (e.g., curl, Postman, server-to-server)
+        if (!origin) return callback(null, true);
+        // Allow all origins in non-production for easy local development across ports
+        if (process.env.NODE_ENV !== 'production') return callback(null, true);
+        // In production, restrict strictly to FRONTEND_URL allowlist
+        if (allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+            return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+    },
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
