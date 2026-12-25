@@ -13,6 +13,8 @@ export const API_PATHS = {
 
   DOCUMENTS: {
     UPLOAD: "/api/documents/upload",
+    UPLOAD_IMAGES: "/api/documents/upload-images",
+    CREATE_TOPIC: "/api/documents/create-topic",
     GET_DOCUMENTS: "/api/documents",
     GET_DOCUMENT_BY_ID: (id) => `/api/documents/${id}`,
     DELETE_DOCUMENT: (id) => `/api/documents/${id}`,

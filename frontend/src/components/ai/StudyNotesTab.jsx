@@ -17,6 +17,7 @@ import {
   AlertCircle,
   BookOpen,
   BrainCircuit,
+  Check,
   CheckCircle2,
   Code2,
   Lightbulb,
@@ -30,7 +31,6 @@ import {
   Target,
 } from 'lucide-react';
 
-// Lazy-load MermaidDiagram so mermaid is only downloaded when a study note renders diagrams
 const MermaidDiagram = lazy(() => import('./MermaidDiagram'));
 
 const DIFFICULTY_OPTIONS = [
@@ -40,9 +40,29 @@ const DIFFICULTY_OPTIONS = [
   { value: 'hard', label: 'Hard' },
 ];
 
-const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
+const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitchTab }) => {
   const navigate = useNavigate();
   const stopBatchRef = useRef(false);
+
+  const unitSingular =
+    sourceType === 'images' ? 'Photo' : sourceType === 'topic' ? 'Module' : 'Page';
+  const unitPlural =
+    sourceType === 'images' ? 'Photos' : sourceType === 'topic' ? 'Modules' : 'Pages';
+  const unitLowerSingular = unitSingular.toLowerCase();
+  const unitLowerPlural = unitPlural.toLowerCase();
+
+  const formatUnitRange = (ch) => {
+    if (sourceType === 'topic') return `Module ${String(ch.chapterIndex + 1).padStart(2, '0')}`;
+    return ch.endPage > ch.startPage
+      ? `${unitPlural} ${ch.startPage}–${ch.endPage}`
+      : `${unitSingular} ${ch.startPage}`;
+  };
+
+  const formatMonoRange = (ch) => {
+    if (sourceType === 'topic') return `MOD ${String(ch.chapterIndex + 1).padStart(2, '0')}`;
+    const prefix = sourceType === 'images' ? 'PH.' : 'P.';
+    return `${prefix} ${ch.startPage}${ch.endPage > ch.startPage ? `–${ch.endPage}` : ''}`;
+  };
 
   const [loading, setLoading] = useState(true);
   const [outlineData, setOutlineData] = useState({
@@ -54,16 +74,14 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
   });
 
   const [selectedChapter, setSelectedChapter] = useState(0);
-  const [depth, setDepth] = useState('detailed'); // 'detailed' | 'quick'
-
+  const [depth, setDepth] = useState('detailed');
   const [generatingOutline, setGeneratingOutline] = useState(false);
   const [generatingChapter, setGeneratingChapter] = useState(null);
-  const [batchProgress, setBatchProgress] = useState(null); // { current, total, title }
+  const [batchProgress, setBatchProgress] = useState(null);
   const [confirmBatchOpen, setConfirmBatchOpen] = useState(false);
-  const [exportingTarget, setExportingTarget] = useState(null); // 'book' | 'chapter' | null
+  const [exportingTarget, setExportingTarget] = useState(null);
 
-  // Chapter-scoped practice modal state
-  const [practiceModal, setPracticeModal] = useState(null); // { type: 'quiz' | 'flashcards' }
+  const [practiceModal, setPracticeModal] = useState(null);
   const [practiceCount, setPracticeCount] = useState(5);
   const [practiceDifficulty, setPracticeDifficulty] = useState('mixed');
   const [generatingPractice, setGeneratingPractice] = useState(false);
@@ -161,16 +179,16 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
         depth,
         force,
       });
-      if (res.data) {
-        upsertNoteLocally(res.data);
-      }
+      if (res.data) upsertNoteLocally(res.data);
       if (!res.cached) {
-        toast.success(`Chapter ${chapterIndex + 1} notes generated!`);
+        toast.success(
+          `${sourceType === 'topic' ? 'Module' : 'Chapter'} ${chapterIndex + 1} notes generated!`
+        );
       }
       return { ok: true };
     } catch (error) {
       const status = error?.statusCode;
-      toast.error(error.error || error.message || 'Failed to generate chapter notes.');
+      toast.error(error.error || error.message || 'Failed to generate study notes.');
       return { ok: false, rateLimited: status === 429 };
     } finally {
       setGeneratingChapter(null);
@@ -241,9 +259,9 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
 
     const depthLabel = depth === 'quick' ? 'Quick Revision Notes' : 'Detailed Study Guide';
     if (format === 'md') {
-      downloadNotesAsMarkdown(documentTitle, items, depthLabel);
+      downloadNotesAsMarkdown(documentTitle, items, depthLabel, sourceType);
       toast.success(
-        allCached ? `Downloaded ${items.length} chapters (.md)!` : 'Chapter notes downloaded (.md)!'
+        allCached ? `Downloaded ${items.length} chapters (.md)!` : 'Notes downloaded (.md)!'
       );
       return;
     }
@@ -251,9 +269,9 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
     setExportingTarget(allCached ? 'book' : 'chapter');
     try {
       if (format === 'pdf') {
-        await printNotesAsPdf(documentTitle, items, depthLabel);
+        await printNotesAsPdf(documentTitle, items, depthLabel, sourceType);
       } else {
-        await downloadNotesAsHtml(documentTitle, items, depthLabel);
+        await downloadNotesAsHtml(documentTitle, items, depthLabel, sourceType);
         toast.success(
           allCached
             ? `Downloaded offline booklet (${items.length} chapters)!`
@@ -314,8 +332,8 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
   if (outlineData.chapters.length === 0) {
     return (
       <div className="space-y-4">
-        {!outlineData.hasRealPages && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2.5 text-xs text-amber-800">
+        {sourceType === 'pdf' && !outlineData.hasRealPages && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2.5 text-xs text-amber-700 dark:text-amber-300">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
               This PDF was uploaded before page-number parsing was added. Study notes will still work using estimated sections.
@@ -325,7 +343,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
         <EmptyState
           icon={BookOpen}
           title={generatingOutline ? 'Scanning document chapters...' : 'Generate Chapter-Wise Study Notes'}
-          description="Step 1 builds a complete chapter outline covering the entire PDF. Step 2 creates visual study notes with rich Mermaid diagrams (when helpful), key concepts, mnemonics, and exam tips — cached so you only generate once."
+          description="Step 1 builds a complete chapter outline covering the entire study set. Step 2 creates structured notes with rich Mermaid diagrams (when helpful), key concepts, mnemonics, and exam tips — cached so you only generate once."
           actionLabel={generatingOutline ? 'Analyzing Chapters...' : 'Generate Chapter Outline'}
           onAction={generatingOutline ? undefined : () => handleGenerateOutline(false)}
         />
@@ -335,36 +353,37 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
 
   return (
     <div className="space-y-5">
-      {!outlineData.hasRealPages && (
-        <div className="no-print p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2.5 text-xs text-amber-800">
+      {sourceType === 'pdf' && !outlineData.hasRealPages && (
+        <div className="no-print p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2.5 text-xs text-amber-700 dark:text-amber-300">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>
-            This older PDF uses estimated section ranges. Re-upload any PDF to get exact PDF page citations.
+            This older PDF uses estimated section ranges. Re-upload any PDF to get exact page citations.
           </span>
         </div>
       )}
 
-      {/* Top Controls */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white/80 backdrop-blur-xl border border-slate-200/60 rounded-2xl p-4 shadow-sm">
+      {/* Calm Top Control Bar */}
+      <div className="no-print flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 bg-(--bg-surface) border border-(--border-hairline) rounded-xl px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-semibold text-slate-600">
-            {`${outlineData.chapters.length} chapter${outlineData.chapters.length === 1 ? '' : 's'} • ${outlineData.numPages} page${outlineData.numPages === 1 ? '' : 's'} • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} generated`}
+          <span className="font-mono text-[11.5px] font-medium text-(--text-muted) tabular-nums">
+            {sourceType === 'topic'
+              ? `${outlineData.chapters.length} MODULES • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} DONE`
+              : `${outlineData.chapters.length} ${outlineData.chapters.length === 1 ? 'CH' : 'CHS'} • ${outlineData.numPages} ${outlineData.numPages === 1 ? unitLowerSingular.toUpperCase() : unitLowerPlural.toUpperCase()} • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} DONE`}
           </span>
 
-          {/* Depth Switcher */}
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+          <div className="inline-flex p-0.5 rounded-lg bg-(--bg-subtle) border border-(--border-hairline)">
             {[
-              { id: 'detailed', label: 'Detailed Notes' },
+              { id: 'detailed', label: 'Detailed' },
               { id: 'quick', label: 'Quick Revision' },
             ].map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setDepth(opt.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
                   depth === opt.id
-                    ? 'bg-white text-emerald-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-(--bg-surface) text-(--accent-text) shadow-xs'
+                    : 'text-(--text-secondary) hover:text-(--text-primary)'
                 }`}
               >
                 {opt.label}
@@ -380,9 +399,9 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
               onClick={() => {
                 stopBatchRef.current = true;
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-red-50 text-red-700 border border-red-200 rounded-xl hover:bg-red-100"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/25 rounded-lg hover:bg-red-500/15"
             >
-              <Square className="w-3.5 h-3.5 fill-current" />
+              <Square className="w-3 h-3 fill-current" />
               Stop ({batchProgress.current}/{batchProgress.total})
             </button>
           ) : (
@@ -390,9 +409,9 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
               type="button"
               onClick={handleGenerateAllClick}
               disabled={generatingChapter !== null || pendingChaptersForDepth.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-(--bg-surface) border border-(--border-hairline) text-(--text-primary) hover:border-(--border-strong) hover:bg-(--bg-subtle) rounded-lg transition-colors disabled:opacity-45"
             >
-              <Play className="w-3.5 h-3.5" />
+              <Play className="w-3 h-3 text-(--accent)" />
               {pendingChaptersForDepth.length > 0
                 ? `Generate All (${pendingChaptersForDepth.length})`
                 : 'All Generated'}
@@ -407,23 +426,25 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
             />
           )}
 
-          <button
-            type="button"
-            onClick={() => handleGenerateOutline(true)}
-            disabled={generatingOutline || batchProgress !== null}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors"
-            title="Re-scan document chapters"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${generatingOutline ? 'animate-spin' : ''}`} />
-            Re-scan
-          </button>
+          {sourceType !== 'topic' && (
+            <button
+              type="button"
+              onClick={() => handleGenerateOutline(true)}
+              disabled={generatingOutline || batchProgress !== null}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-subtle) rounded-lg transition-colors disabled:opacity-45"
+              title="Re-scan document chapters"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${generatingOutline ? 'animate-spin' : ''}`} />
+              Re-scan
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Split View */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Chapter Sidebar */}
-        <aside className="no-print lg:col-span-4 space-y-2">
+      {/* Main Split View: Editorial Chapter Rail + Reading Pane */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7">
+        {/* Mobile Horizontal Chapter Chip Strip */}
+        <div className="no-print flex lg:hidden items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {outlineData.chapters.map((ch) => {
             const isActive = activeChapter?.chapterIndex === ch.chapterIndex;
             const isCached = noteMap.has(`${ch.chapterIndex}:${depth}`);
@@ -434,331 +455,397 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
                 key={ch.chapterIndex}
                 type="button"
                 onClick={() => setSelectedChapter(ch.chapterIndex)}
-                className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   isActive
-                    ? 'bg-white border-emerald-400 shadow-lg shadow-emerald-500/10'
-                    : 'bg-white/70 border-slate-200/60 hover:bg-white hover:border-slate-300'
+                    ? 'bg-(--accent-soft) border-(--accent-border) text-(--accent-text)'
+                    : 'bg-(--bg-surface) border-(--border-hairline) text-(--text-secondary)'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <span
-                    className={`text-[11px] font-bold uppercase tracking-wide ${
-                      isActive ? 'text-emerald-600' : 'text-slate-400'
-                    }`}
-                  >
-                    Chapter {ch.chapterIndex + 1} • p. {ch.startPage}
-                    {ch.endPage > ch.startPage ? `–${ch.endPage}` : ''}
-                  </span>
-                  {isGeneratingThis ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-500 shrink-0" />
-                  ) : isCached ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                  ) : (
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-200 mt-1 shrink-0" />
-                  )}
-                </div>
-                <p className="text-sm font-semibold text-slate-900 line-clamp-2">{ch.title}</p>
-                {ch.summaryHint && (
-                  <p className="text-xs text-slate-500 line-clamp-2 mt-1">{ch.summaryHint}</p>
+                {isGeneratingThis ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-(--accent)" />
+                ) : isCached ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-(--accent)" />
+                ) : (
+                  <span className="w-2 h-2 rounded-full border border-(--border-strong)" />
                 )}
+                <span className="font-mono">
+                  {sourceType === 'topic' ? 'Mod' : 'Ch'} {ch.chapterIndex + 1}
+                </span>
               </button>
             );
           })}
-        </aside>
+        </div>
 
-        {/* Reader Panel */}
-        <section className="lg:col-span-8 min-w-0">
-          {activeChapter ? (
-            <div className="bg-white/80 backdrop-blur-xl border border-slate-200/60 rounded-2xl shadow-xl shadow-slate-200/40 p-6">
-              {/* Chapter Header */}
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-200/60">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Chapter {activeChapter.chapterIndex + 1}
-                    </span>
-                    <span className="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">
-                      Pages {activeChapter.startPage}
-                      {activeChapter.endPage > activeChapter.startPage
-                        ? `–${activeChapter.endPage}`
-                        : ''}
-                    </span>
-                    {activeNote && (
-                      <span className="text-[11px] text-slate-400">
-                        Saved {moment(activeNote.generatedAt || activeNote.updatedAt).fromNow()}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-xl font-semibold text-slate-900">{activeChapter.title}</h3>
-                </div>
+        {/* Desktop Editorial Chapter Rail */}
+        <aside className="no-print hidden lg:block lg:col-span-4 xl:col-span-3">
+          <p className="font-mono text-[10.5px] font-medium uppercase tracking-wider text-(--text-muted) px-2 mb-2.5">
+            {sourceType === 'topic' ? 'Modules' : 'Chapters'}
+          </p>
+          <div className="space-y-0.5">
+            {outlineData.chapters.map((ch) => {
+              const isActive = activeChapter?.chapterIndex === ch.chapterIndex;
+              const isCached = noteMap.has(`${ch.chapterIndex}:${depth}`);
+              const isGeneratingThis = generatingChapter === ch.chapterIndex;
+              const idxLabel = String(ch.chapterIndex + 1).padStart(2, '0');
 
-                {activeNote && (
-                  <div className="no-print flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateChapter(activeChapter.chapterIndex, true)}
-                      disabled={generatingChapter !== null}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Regenerate this chapter"
+              return (
+                <button
+                  key={ch.chapterIndex}
+                  type="button"
+                  onClick={() => setSelectedChapter(ch.chapterIndex)}
+                  className={`relative w-full text-left px-3 py-2.5 rounded-lg flex items-start justify-between gap-2.5 transition-colors ${
+                    isActive
+                      ? 'bg-(--accent-soft) text-(--text-primary)'
+                      : 'text-(--text-secondary) hover:bg-(--bg-subtle) hover:text-(--text-primary)'
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-(--accent)"
+                    />
+                  )}
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span
+                      className={`font-mono text-[11px] pt-0.5 shrink-0 tabular-nums ${
+                        isActive ? 'text-(--accent-text) font-semibold' : 'text-(--text-muted)'
+                      }`}
                     >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${
-                          generatingChapter === activeChapter.chapterIndex ? 'animate-spin' : ''
+                      {idxLabel}
+                    </span>
+                    <span className={`text-[13px] leading-snug line-clamp-2 ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                      {ch.title}
+                    </span>
+                  </div>
+
+                  <span className="shrink-0 pt-0.5">
+                    {isGeneratingThis ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-(--accent)" />
+                    ) : isCached ? (
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-(--accent)/15 text-(--accent)">
+                        <Check className="w-3 h-3" strokeWidth={2.75} />
+                      </span>
+                    ) : (
+                      <span
+                        className={`block w-4 h-4 rounded-full border ${
+                          isActive ? 'border-(--accent)' : 'border-(--border-strong)'
                         }`}
                       />
-                      Regenerate
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Centered Editorial Reader Pane */}
+        <section className="lg:col-span-8 xl:col-span-9 min-w-0">
+          {activeChapter ? (
+            <div className="bg-(--bg-surface) border border-(--border-hairline) rounded-2xl p-5 sm:p-7 md:p-9">
+              <div className="max-w-3xl mx-auto">
+                {/* Chapter Header */}
+                <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-3.5 pb-5 mb-6 border-b border-(--border-hairline)">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                      <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-(--bg-subtle) border border-(--border-hairline) text-(--text-secondary) uppercase">
+                        {sourceType === 'topic' ? 'MOD' : 'CH'}{' '}
+                        {String(activeChapter.chapterIndex + 1).padStart(2, '0')}
+                      </span>
+                      {sourceType !== 'topic' && (
+                        <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-(--bg-subtle) border border-(--border-hairline) text-(--text-secondary)">
+                          {formatMonoRange(activeChapter)}
+                        </span>
+                      )}
+                      {activeNote && (
+                        <span className="text-[11.5px] text-(--text-muted)">
+                          Saved {moment(activeNote.generatedAt || activeNote.updatedAt).fromNow()}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display text-2xl sm:text-[30px] font-semibold text-(--text-primary) tracking-tight leading-tight break-words">
+                      {activeChapter.title}
+                    </h3>
+                  </div>
+
+                  {activeNote && (
+                    <div className="no-print flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateChapter(activeChapter.chapterIndex, true)}
+                        disabled={generatingChapter !== null}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-(--text-secondary) bg-(--bg-subtle) hover:text-(--text-primary) border border-(--border-hairline) rounded-lg transition-colors disabled:opacity-45"
+                        title="Regenerate this chapter"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            generatingChapter === activeChapter.chapterIndex ? 'animate-spin' : ''
+                          }`}
+                        />
+                        Regenerate
+                      </button>
+                      <ExportMenu
+                        label="Export"
+                        variant="primary"
+                        loading={exportingTarget === 'chapter'}
+                        onSelect={(format) => handleExport(format, false)}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Body */}
+                {generatingChapter === activeChapter.chapterIndex ? (
+                  <div className="py-16 text-center space-y-3">
+                    <Loader2 className="w-7 h-7 animate-spin text-(--accent) mx-auto" />
+                    <p className="text-sm font-semibold text-(--text-primary)">
+                      Generating {depth === 'quick' ? 'Quick Revision' : 'Detailed'} notes &amp; visual workflow...
+                    </p>
+                    <p className="text-xs text-(--text-muted)">
+                      {sourceType === 'topic'
+                        ? `Synthesizing ${activeChapter.title} and creating diagrams where they clarify concepts.`
+                        : `Reading ${formatUnitRange(activeChapter).toLowerCase()} and creating diagrams only where they clarify concepts.`}
+                    </p>
+                  </div>
+                ) : activeNote ? (
+                  <div className="space-y-7">
+                    {/* Overview */}
+                    <div className="print-avoid-break p-4 sm:p-5 rounded-xl bg-(--accent-soft) border border-(--accent-border)">
+                      <div className="flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-wider text-(--accent-text) mb-2">
+                        <BookOpen className="w-3.5 h-3.5" />
+                        {sourceType === 'topic' ? 'Module Overview' : 'Chapter Overview'}
+                      </div>
+                      <MarkdownRenderer content={activeNote.overview} />
+                    </div>
+
+                    {/* Visual Diagrams */}
+                    {activeNote.diagrams?.length > 0 && (
+                      <div className="space-y-3">
+                        <h4 className="font-display text-lg font-semibold text-(--text-primary) flex items-center gap-2">
+                          <Network className="w-4.5 h-4.5 text-(--accent)" />
+                          Visual Diagrams
+                        </h4>
+                        <div className="grid grid-cols-1 gap-4">
+                          <Suspense
+                            fallback={
+                              <div className="p-8 rounded-xl bg-(--bg-app) border border-(--border-hairline) text-center text-sm text-(--text-muted)">
+                                Loading diagram renderer...
+                              </div>
+                            }
+                          >
+                            {activeNote.diagrams.map((diagram, idx) => (
+                              <MermaidDiagram
+                                key={`${activeNote._id}-${idx}`}
+                                diagramKey={`${activeNote._id}-${idx}`}
+                                title={diagram.title}
+                                diagramType={diagram.diagramType}
+                                caption={diagram.caption}
+                                walkthrough={diagram.walkthrough}
+                                code={diagram.mermaidCode}
+                                onRegenerate={() =>
+                                  handleGenerateChapter(activeChapter.chapterIndex, true)
+                                }
+                              />
+                            ))}
+                          </Suspense>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Detailed Markdown Notes */}
+                    {activeNote.markdownNotes && (
+                      <div className="space-y-3">
+                        <h4 className="font-display text-lg font-semibold text-(--text-primary) flex items-center gap-2">
+                          <Sparkles className="w-4.5 h-4.5 text-(--accent)" />
+                          Structured Study Notes
+                        </h4>
+                        <MarkdownRenderer content={activeNote.markdownNotes} />
+                      </div>
+                    )}
+
+                    {/* Key Concepts */}
+                    {activeNote.keyConcepts?.length > 0 && (
+                      <div className="space-y-3 pt-2 border-t border-(--border-hairline)">
+                        <h4 className="font-display text-lg font-semibold text-(--text-primary) flex items-center gap-2">
+                          <BrainCircuit className="w-4.5 h-4.5 text-(--accent)" />
+                          Key Concepts
+                          <span className="font-mono text-xs text-(--text-muted)">
+                            ({activeNote.keyConcepts.length})
+                          </span>
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {activeNote.keyConcepts.map((concept, idx) => (
+                            <div
+                              key={idx}
+                              className="print-avoid-break p-4 rounded-xl bg-(--bg-app) border border-(--border-hairline)"
+                            >
+                              <p className="text-[13.5px] font-semibold text-(--text-primary) mb-1">
+                                {concept.term}
+                              </p>
+                              <p className="text-xs text-(--text-secondary) leading-relaxed">
+                                {concept.explanation}
+                              </p>
+                              {concept.example && (
+                                <p className="mt-2 pt-2 border-t border-(--border-hairline) text-xs text-(--accent-text)">
+                                  <span className="font-semibold">Example: </span>
+                                  {concept.example}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Formulas or Code */}
+                    {activeNote.formulasOrCode?.length > 0 && (
+                      <div className="space-y-3">
+                        <h4 className="font-display text-lg font-semibold text-(--text-primary) flex items-center gap-2">
+                          <Code2 className="w-4.5 h-4.5 text-(--text-muted)" />
+                          Formulas &amp; Code Snippets
+                        </h4>
+                        <div className="space-y-3">
+                          {activeNote.formulasOrCode.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="print-avoid-break rounded-xl border border-(--border-hairline) overflow-hidden bg-slate-950"
+                            >
+                              <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 text-xs font-medium text-slate-300 flex items-center justify-between">
+                                <span>{item.label}</span>
+                                <span className="font-mono text-[10px] text-slate-400 uppercase">
+                                  {item.language || 'text'}
+                                </span>
+                              </div>
+                              <pre className="p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
+                                <code>{item.content}</code>
+                              </pre>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Mnemonics + Exam Tips */}
+                    {(activeNote.mnemonics?.length > 0 || activeNote.examTips?.length > 0) && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        {activeNote.mnemonics?.length > 0 && (
+                          <div className="print-avoid-break p-4 sm:p-5 rounded-xl bg-(--accent-soft) border border-(--accent-border)">
+                            <h4 className="text-[13px] font-semibold text-(--accent-text) flex items-center gap-2 mb-2.5">
+                              <Lightbulb className="w-4 h-4" />
+                              Memory Tricks &amp; Mnemonics
+                            </h4>
+                            <ul className="space-y-1.5 text-xs text-(--text-secondary) leading-relaxed list-disc list-inside">
+                              {activeNote.mnemonics.map((tip, idx) => (
+                                <li key={idx}>{tip}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {activeNote.examTips?.length > 0 && (
+                          <div className="print-avoid-break p-4 sm:p-5 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                            <h4 className="text-[13px] font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2 mb-2.5">
+                              <Target className="w-4 h-4" />
+                              Exam &amp; Interview Tips
+                            </h4>
+                            <ul className="space-y-1.5 text-xs text-(--text-secondary) leading-relaxed list-disc list-inside">
+                              {activeNote.examTips.map((tip, idx) => (
+                                <li key={idx}>{tip}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Quick Recap */}
+                    {activeNote.quickRecap?.length > 0 && (
+                      <div className="print-avoid-break p-4 sm:p-5 rounded-xl bg-(--bg-subtle) border border-(--border-hairline)">
+                        <h4 className="text-[13px] font-semibold text-(--text-primary) flex items-center gap-2 mb-3">
+                          <ListChecks className="w-4 h-4 text-(--accent)" />
+                          Quick Recap
+                        </h4>
+                        <ul className="space-y-2">
+                          {activeNote.quickRecap.map((point, idx) => (
+                            <li
+                              key={idx}
+                              className="flex items-start gap-2 text-xs text-(--text-secondary) leading-relaxed"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-(--accent) mt-0.5 shrink-0" />
+                              <span>{point}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Practice Footer */}
+                    <div className="no-print pt-6 border-t border-(--border-hairline) flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-(--text-primary)">
+                          Practice this {sourceType === 'topic' ? 'module' : 'chapter'}
+                        </p>
+                        <p className="text-xs text-(--text-muted)">
+                          {sourceType === 'topic'
+                            ? `Test yourself with questions generated for Module ${activeChapter.chapterIndex + 1}.`
+                            : `Test yourself with questions generated strictly from ${formatUnitRange(activeChapter).toLowerCase()}.`}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openPracticeModal('flashcards')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-(--bg-subtle) hover:bg-(--accent-soft) hover:text-(--accent-text) text-(--text-primary) border border-(--border-hairline) rounded-lg transition-colors"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          Flashcards
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openPracticeModal('quiz')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-(--accent) hover:bg-(--accent-hover) text-white rounded-lg transition-colors"
+                        >
+                          <BrainCircuit className="w-3.5 h-3.5" />
+                          Take Quiz
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-12 text-center">
+                    {activeChapter.keyTopics?.length > 0 && (
+                      <div className="flex flex-wrap justify-center gap-1.5 mb-5">
+                        {activeChapter.keyTopics.map((topic, idx) => (
+                          <span
+                            key={idx}
+                            className="px-2.5 py-1 text-xs font-medium rounded-md bg-(--bg-subtle) border border-(--border-hairline) text-(--text-secondary)"
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-sm text-(--text-secondary) max-w-md mx-auto mb-5 leading-relaxed">
+                      Generate{' '}
+                      <span className="font-semibold text-(--text-primary)">
+                        {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
+                      </span>{' '}
+                      notes with visual diagrams where helpful. Once generated, it is cached in MongoDB.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={generatingChapter !== null}
+                      onClick={() => handleGenerateChapter(activeChapter.chapterIndex, false)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      {generatingChapter !== null
+                        ? 'Generating another chapter...'
+                        : 'Generate Chapter Notes'}
                     </button>
-                    <ExportMenu
-                      label="Export"
-                      variant="primary"
-                      loading={exportingTarget === 'chapter'}
-                      onSelect={(format) => handleExport(format, false)}
-                    />
                   </div>
                 )}
               </div>
-
-              {/* Note Body or Generate Prompt */}
-              {generatingChapter === activeChapter.chapterIndex ? (
-                <div className="py-16 text-center space-y-3">
-                  <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-800">
-                    Generating {depth === 'quick' ? 'Quick Revision' : 'Detailed'} notes &amp; visual workflow...
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Reading pages {activeChapter.startPage}–{activeChapter.endPage} and creating diagrams only where they clarify concepts.
-                  </p>
-                </div>
-              ) : activeNote ? (
-                <div className="space-y-6">
-                  {/* Overview */}
-                  <div className="print-avoid-break p-5 rounded-2xl bg-linear-to-br from-emerald-50/90 to-teal-50/70 border border-emerald-200/70">
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-700 mb-2">
-                      <BookOpen className="w-4 h-4" />
-                      Chapter Overview
-                    </div>
-                    <p className="text-sm text-slate-800 leading-relaxed">{activeNote.overview}</p>
-                  </div>
-
-                  {/* Visual Diagrams (only rendered when AI found a diagram genuinely useful) */}
-                  {activeNote.diagrams?.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                        <Network className="w-5 h-5 text-emerald-600" />
-                        Visual Diagrams
-                      </h4>
-                      <div className="grid grid-cols-1 gap-4">
-                        <Suspense
-                          fallback={
-                            <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-500">
-                              Loading diagram renderer...
-                            </div>
-                          }
-                        >
-                          {activeNote.diagrams.map((diagram, idx) => (
-                            <MermaidDiagram
-                              key={`${activeNote._id}-${idx}`}
-                              diagramKey={`${activeNote._id}-${idx}`}
-                              title={diagram.title}
-                              diagramType={diagram.diagramType}
-                              caption={diagram.caption}
-                              walkthrough={diagram.walkthrough}
-                              code={diagram.mermaidCode}
-                              onRegenerate={() =>
-                                handleGenerateChapter(activeChapter.chapterIndex, true)
-                              }
-                            />
-                          ))}
-                        </Suspense>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Detailed Markdown Notes */}
-                  {activeNote.markdownNotes && (
-                    <div className="p-5 md:p-6 rounded-2xl bg-white border border-slate-200/70 shadow-sm">
-                      <h4 className="text-base font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                        <Sparkles className="w-5 h-5 text-emerald-600" />
-                        Structured Study Notes
-                      </h4>
-                      <MarkdownRenderer content={activeNote.markdownNotes} />
-                    </div>
-                  )}
-
-                  {/* Key Concepts */}
-                  {activeNote.keyConcepts?.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                        <BrainCircuit className="w-5 h-5 text-purple-600" />
-                        Key Concepts ({activeNote.keyConcepts.length})
-                      </h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        {activeNote.keyConcepts.map((concept, idx) => (
-                          <div
-                            key={idx}
-                            className="print-avoid-break p-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm"
-                          >
-                            <p className="text-sm font-semibold text-slate-900 mb-1">
-                              {concept.term}
-                            </p>
-                            <p className="text-xs text-slate-600 leading-relaxed">
-                              {concept.explanation}
-                            </p>
-                            {concept.example && (
-                              <p className="mt-2 pt-2 border-t border-slate-100 text-xs text-emerald-700">
-                                <span className="font-semibold">Example: </span>
-                                {concept.example}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Formulas or Code */}
-                  {activeNote.formulasOrCode?.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                        <Code2 className="w-5 h-5 text-slate-700" />
-                        Formulas &amp; Code Snippets
-                      </h4>
-                      <div className="space-y-3">
-                        {activeNote.formulasOrCode.map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="print-avoid-break rounded-2xl border border-slate-200/80 overflow-hidden bg-slate-900"
-                          >
-                            <div className="px-4 py-2 bg-slate-800 text-xs font-semibold text-slate-200 flex items-center justify-between">
-                              <span>{item.label}</span>
-                              <span className="text-slate-400 uppercase">
-                                {item.language || 'text'}
-                              </span>
-                            </div>
-                            <pre className="p-4 text-xs text-emerald-200 overflow-x-auto leading-relaxed">
-                              <code>{item.content}</code>
-                            </pre>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Mnemonics + Exam Tips */}
-                  {(activeNote.mnemonics?.length > 0 || activeNote.examTips?.length > 0) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {activeNote.mnemonics?.length > 0 && (
-                        <div className="print-avoid-break p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/70">
-                          <h4 className="text-sm font-semibold text-emerald-900 flex items-center gap-2 mb-3">
-                            <Lightbulb className="w-4 h-4 text-emerald-600" />
-                            Memory Tricks &amp; Mnemonics
-                          </h4>
-                          <ul className="space-y-2 text-xs text-emerald-900/90 leading-relaxed list-disc list-inside">
-                            {activeNote.mnemonics.map((tip, idx) => (
-                              <li key={idx}>{tip}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {activeNote.examTips?.length > 0 && (
-                        <div className="print-avoid-break p-5 rounded-2xl bg-amber-50/80 border border-amber-200/80">
-                          <h4 className="text-sm font-semibold text-amber-900 flex items-center gap-2 mb-3">
-                            <Target className="w-4 h-4 text-amber-600" />
-                            Exam &amp; Interview Tips
-                          </h4>
-                          <ul className="space-y-2 text-xs text-amber-900/90 leading-relaxed list-disc list-inside">
-                            {activeNote.examTips.map((tip, idx) => (
-                              <li key={idx}>{tip}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Quick Recap */}
-                  {activeNote.quickRecap?.length > 0 && (
-                    <div className="print-avoid-break p-5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                      <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-3">
-                        <ListChecks className="w-4 h-4 text-teal-600" />
-                        Quick Recap
-                      </h4>
-                      <ul className="space-y-2">
-                        {activeNote.quickRecap.map((point, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 mt-0.5 shrink-0" />
-                            <span>{point}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Practice from this Chapter */}
-                  <div className="no-print mt-2 pt-6 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">Practice this chapter</p>
-                      <p className="text-xs text-slate-500">
-                        Test yourself with questions generated strictly from pages{' '}
-                        {activeChapter.startPage}–{activeChapter.endPage}.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openPracticeModal('flashcards')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 rounded-xl transition-colors"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        Chapter Flashcards
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openPracticeModal('quiz')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl shadow-md shadow-emerald-500/20"
-                      >
-                        <BrainCircuit className="w-3.5 h-3.5" />
-                        Chapter Quiz
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="py-12 text-center">
-                  {activeChapter.keyTopics?.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2 mb-5">
-                      {activeChapter.keyTopics.map((topic, idx) => (
-                        <span
-                          key={idx}
-                          className="px-3 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-600"
-                        >
-                          {topic}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <p className="text-sm text-slate-600 max-w-md mx-auto mb-5">
-                    Generate{' '}
-                    <span className="font-semibold text-slate-900">
-                      {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
-                    </span>{' '}
-                    notes with detailed visual diagrams where helpful. Once generated, it is cached in MongoDB.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={generatingChapter !== null}
-                    onClick={() => handleGenerateChapter(activeChapter.chapterIndex, false)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    {generatingChapter !== null ? 'Generating another chapter...' : 'Generate Chapter Notes'}
-                  </button>
-                </div>
-              )}
             </div>
           ) : null}
         </section>
@@ -768,22 +855,26 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
       <Modal
         isOpen={confirmBatchOpen}
         onClose={() => setConfirmBatchOpen(false)}
-        title={`Generate ${pendingChaptersForDepth.length} Pending Chapters?`}
+        title={`Generate ${pendingChaptersForDepth.length} Pending ${sourceType === 'topic' ? 'Modules' : 'Chapters'}?`}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-(--text-secondary) leading-relaxed">
             This will sequentially generate{' '}
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-(--text-primary)">
               {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
             </span>{' '}
-            notes for all <span className="font-semibold text-slate-900">{pendingChaptersForDepth.length}</span> remaining chapters using Gemini API quota. You can stop anytime using the Stop button.
+            notes for all{' '}
+            <span className="font-semibold text-(--text-primary)">
+              {pendingChaptersForDepth.length}
+            </span>{' '}
+            remaining {sourceType === 'topic' ? 'modules' : 'chapters'} using Gemini API quota. You can stop anytime.
           </p>
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setConfirmBatchOpen(false)}
-              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              className="px-4 py-2 text-sm font-semibold text-(--text-secondary) hover:bg-(--bg-subtle) rounded-lg"
             >
               Cancel
             </button>
@@ -793,7 +884,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
                 setConfirmBatchOpen(false);
                 runGenerateAll();
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-md shadow-emerald-500/20"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg"
             >
               <Play className="w-3.5 h-3.5" />
               Start Batch ({pendingChaptersForDepth.length})
@@ -813,21 +904,21 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
         }
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleGeneratePractice} className="space-y-5">
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
-              Difficulty Level
+        <form onSubmit={handleGeneratePractice} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-[13px] font-semibold text-(--text-primary)">
+              Difficulty level
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-1.5">
               {DIFFICULTY_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => setPracticeDifficulty(opt.value)}
-                  className={`py-2 text-xs font-semibold rounded-xl border transition-all ${
+                  className={`py-2 text-xs font-semibold rounded-lg border transition-colors ${
                     practiceDifficulty === opt.value
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-white'
+                      ? 'bg-(--accent-soft) border-(--accent-border) text-(--accent-text)'
+                      : 'bg-(--bg-app) border-(--border-hairline) text-(--text-secondary) hover:border-(--border-strong)'
                   }`}
                 >
                   {opt.label}
@@ -836,9 +927,9 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
-              Number of {practiceModal?.type === 'quiz' ? 'Questions' : 'Cards'}
+          <div className="space-y-1.5">
+            <label className="block text-[13px] font-semibold text-(--text-primary)">
+              Number of {practiceModal?.type === 'quiz' ? 'questions' : 'cards'}
             </label>
             <input
               type="number"
@@ -846,23 +937,23 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
               max={practiceModal?.type === 'quiz' ? 20 : 30}
               value={practiceCount}
               onChange={(e) => setPracticeCount(e.target.value)}
-              className="w-full h-11 px-4 border-2 border-slate-200 rounded-xl bg-slate-50/50 text-slate-900 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white"
+              className="w-full h-11 px-3.5 border border-(--border-strong) rounded-lg bg-(--bg-app) text-(--text-primary) text-sm focus:outline-none focus:border-(--accent) focus:ring-3 focus:ring-(--accent)/15"
             />
           </div>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setPracticeModal(null)}
               disabled={generatingPractice}
-              className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              className="px-4 py-2 text-sm font-semibold text-(--text-secondary) hover:bg-(--bg-subtle) rounded-lg"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={generatingPractice}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50"
             >
               {generatingPractice ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

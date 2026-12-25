@@ -69,15 +69,17 @@ const QuizTakePage = () => {
   if (!quiz) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-50 text-red-500 mb-4">
-          <AlertCircle className="w-8 h-8" />
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-red-500/10 text-red-500 mb-4">
+          <AlertCircle className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-semibold text-slate-900 mb-2">Quiz not found</h2>
+        <h2 className="font-display text-xl font-semibold text-(--text-primary) mb-2">
+          Quiz not found
+        </h2>
         <Link
           to="/documents"
-          className="inline-flex items-center gap-2 mt-4 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 text-white text-sm font-semibold rounded-xl"
+          className="inline-flex items-center gap-2 mt-4 px-5 py-2.5 bg-(--accent) text-white text-sm font-semibold rounded-lg"
         >
-          Back to Documents
+          Back to Library
         </Link>
       </div>
     );
@@ -92,10 +94,10 @@ const QuizTakePage = () => {
     <div className="max-w-3xl mx-auto">
       <Link
         to={`/documents/${quiz.documentId}`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-600 transition-colors mb-4"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-(--text-secondary) hover:text-(--text-primary) transition-colors mb-4"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Document
+        Back to Study Set
       </Link>
 
       <PageHeader
@@ -103,49 +105,47 @@ const QuizTakePage = () => {
         subtitle={`Question ${currentIndex + 1} of ${totalQuestions} • ${answeredCount} answered`}
       />
 
-      {/* Progress bar */}
-      <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden mb-6">
+      <div className="w-full h-1.5 bg-(--bg-subtle) rounded-full overflow-hidden mb-6">
         <div
-          className="h-full bg-linear-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-300"
+          className="h-full bg-(--accent) rounded-full transition-all duration-300"
           style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}
         />
       </div>
 
-      {/* Question Card */}
-      <div className="bg-white/80 backdrop-blur-xl border border-slate-200/60 rounded-3xl shadow-xl shadow-slate-200/50 p-6 md:p-8 mb-6">
+      <div className="bg-(--bg-surface) border border-(--border-hairline) rounded-2xl p-5 sm:p-8 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Question {currentIndex + 1}
+          <span className="font-mono px-2.5 py-0.5 text-[10.5px] font-medium rounded bg-(--accent-soft) text-(--accent-text) border border-(--accent-border) uppercase">
+            Q{String(currentIndex + 1).padStart(2, '0')}
           </span>
           {question.difficulty && (
-            <span className="px-3 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 capitalize">
+            <span className="font-mono px-2.5 py-0.5 text-[10.5px] font-medium rounded bg-(--bg-subtle) border border-(--border-hairline) text-(--text-secondary) uppercase">
               {question.difficulty}
             </span>
           )}
         </div>
 
-        <h2 className="text-lg md:text-xl font-semibold text-slate-900 leading-relaxed mb-6">
+        <h2 className="font-display text-lg sm:text-xl font-medium text-(--text-primary) leading-relaxed mb-6">
           {question.question}
         </h2>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {question.options.map((option, idx) => {
             const isSelected = answers[currentIndex] === option;
             return (
               <button
                 key={idx}
                 onClick={() => handleSelectOption(option)}
-                className={`w-full text-left p-4 rounded-2xl border-2 flex items-center gap-3.5 transition-all duration-200 ${
+                className={`w-full text-left p-3.5 sm:p-4 rounded-xl border flex items-center gap-3 transition-colors ${
                   isSelected
-                    ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 shadow-md shadow-emerald-500/10'
-                    : 'border-slate-200 bg-slate-50/50 hover:border-emerald-300 hover:bg-white text-slate-700'
+                    ? 'border-(--accent) bg-(--accent-soft) text-(--text-primary)'
+                    : 'border-(--border-hairline) bg-(--bg-app) hover:border-(--border-strong) text-(--text-secondary)'
                 }`}
               >
                 <span
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                  className={`font-mono w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                     isSelected
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-white border border-slate-300 text-slate-500'
+                      ? 'bg-(--accent) text-white'
+                      : 'bg-(--bg-surface) border border-(--border-strong) text-(--text-muted)'
                   }`}
                 >
                   {String.fromCharCode(65 + idx)}
@@ -157,12 +157,11 @@ const QuizTakePage = () => {
         </div>
       </div>
 
-      {/* Navigation */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
           disabled={currentIndex === 0}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--bg-surface) border border-(--border-hairline) hover:border-(--border-strong) text-(--text-primary) text-sm font-semibold rounded-lg disabled:opacity-40 transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           Previous
@@ -172,7 +171,7 @@ const QuizTakePage = () => {
           <button
             onClick={handleSubmit}
             disabled={submitting || answeredCount < totalQuestions}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            className="inline-flex items-center gap-2 px-5 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             {submitting ? 'Submitting...' : 'Submit Quiz'}
@@ -180,7 +179,7 @@ const QuizTakePage = () => {
         ) : (
           <button
             onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+            className="inline-flex items-center gap-1.5 px-5 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg transition-colors"
           >
             Next
             <ChevronRight className="w-4 h-4" />
@@ -188,8 +187,7 @@ const QuizTakePage = () => {
         )}
       </div>
 
-      {/* Question index dots */}
-      <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
+      <div className="flex flex-wrap items-center justify-center gap-2 mt-7">
         {quiz.questions.map((_, idx) => {
           const answered = answers[idx] !== undefined;
           const active = idx === currentIndex;
@@ -197,12 +195,12 @@ const QuizTakePage = () => {
             <button
               key={idx}
               onClick={() => setCurrentIndex(idx)}
-              className={`w-9 h-9 rounded-xl text-xs font-semibold transition-all ${
+              className={`font-mono w-9 h-9 rounded-lg text-xs font-semibold transition-colors tabular-nums ${
                 active
-                  ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
+                  ? 'bg-(--accent) text-white'
                   : answered
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-white border border-slate-200 text-slate-500 hover:bg-slate-50'
+                    ? 'bg-(--accent-soft) text-(--accent-text) border border-(--accent-border)'
+                    : 'bg-(--bg-surface) border border-(--border-hairline) text-(--text-muted) hover:border-(--border-strong)'
               }`}
             >
               {idx + 1}

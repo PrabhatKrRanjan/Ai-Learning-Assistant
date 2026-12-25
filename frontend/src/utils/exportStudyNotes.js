@@ -113,13 +113,21 @@ const triggerDownload = (content, filename, mimeType) => {
   URL.revokeObjectURL(url);
 };
 
-const formatPageRange = (ch) =>
-  ch.endPage > ch.startPage ? `Pages ${ch.startPage}–${ch.endPage}` : `Page ${ch.startPage}`;
+const formatPageRange = (ch, sourceType = 'pdf') => {
+  if (sourceType === 'topic') {
+    return `Module ${ch.chapterIndex + 1}`;
+  }
+  const singular = sourceType === 'images' ? 'Photo' : 'Page';
+  const plural = sourceType === 'images' ? 'Photos' : 'Pages';
+  return ch.endPage > ch.startPage
+    ? `${plural} ${ch.startPage}–${ch.endPage}`
+    : `${singular} ${ch.startPage}`;
+};
 
-const buildChapterMarkdown = (ch, note) => {
+const buildChapterMarkdown = (ch, note, sourceType = 'pdf') => {
   const lines = [
     `## Chapter ${ch.chapterIndex + 1}: ${ch.title}`,
-    `*${formatPageRange(ch)} • ${note.depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}*`,
+    `*${formatPageRange(ch, sourceType)} • ${note.depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}*`,
     '',
     '### Overview',
     note.overview,
@@ -183,7 +191,12 @@ const buildChapterMarkdown = (ch, note) => {
   return lines.join('\n');
 };
 
-export const downloadNotesAsMarkdown = (documentTitle, items, depthLabel = 'Study Notes') => {
+export const downloadNotesAsMarkdown = (
+  documentTitle,
+  items,
+  depthLabel = 'Study Notes',
+  sourceType = 'pdf'
+) => {
   if (!items || items.length === 0) return;
 
   const header = [
@@ -194,7 +207,9 @@ export const downloadNotesAsMarkdown = (documentTitle, items, depthLabel = 'Stud
     '',
   ].join('\n');
 
-  const body = items.map(({ ch, note }) => buildChapterMarkdown(ch, note)).join('\n---\n\n');
+  const body = items
+    .map(({ ch, note }) => buildChapterMarkdown(ch, note, sourceType))
+    .join('\n---\n\n');
   const suffix = items.length === 1 ? `chapter-${items[0].ch.chapterIndex + 1}` : 'full-notes';
   triggerDownload(
     header + body,
@@ -218,7 +233,13 @@ const resolveDiagramSvg = async (noteId, idx, code) => {
   }
 };
 
-const buildBookletHtml = async (documentTitle, items, depthLabel, forPrint = false) => {
+const buildBookletHtml = async (
+  documentTitle,
+  items,
+  depthLabel,
+  forPrint = false,
+  sourceType = 'pdf'
+) => {
   const sectionsHtml = [];
 
   for (const { ch, note } of items) {
@@ -295,7 +316,7 @@ const buildBookletHtml = async (documentTitle, items, depthLabel, forPrint = fal
       <article class="chapter">
         <div class="chapter-meta">
           <span class="pill">Chapter ${ch.chapterIndex + 1}</span>
-          <span class="pill pill-muted">${formatPageRange(ch)}</span>
+          <span class="pill pill-muted">${formatPageRange(ch, sourceType)}</span>
         </div>
         <h2>${escapeHtml(ch.title)}</h2>
         <div class="overview"><strong>Chapter Overview</strong><p>${escapeHtml(note.overview)}</p></div>
@@ -383,9 +404,14 @@ const buildBookletHtml = async (documentTitle, items, depthLabel, forPrint = fal
 </html>`;
 };
 
-export const downloadNotesAsHtml = async (documentTitle, items, depthLabel = 'Study Notes') => {
+export const downloadNotesAsHtml = async (
+  documentTitle,
+  items,
+  depthLabel = 'Study Notes',
+  sourceType = 'pdf'
+) => {
   if (!items || items.length === 0) return;
-  const html = await buildBookletHtml(documentTitle, items, depthLabel, false);
+  const html = await buildBookletHtml(documentTitle, items, depthLabel, false, sourceType);
   const suffix = items.length === 1 ? `chapter-${items[0].ch.chapterIndex + 1}` : 'full-notes';
   triggerDownload(html, `${slugify(documentTitle)}-${suffix}.html`, 'text/html;charset=utf-8');
 };
@@ -394,9 +420,14 @@ export const downloadNotesAsHtml = async (documentTitle, items, depthLabel = 'St
  * Print / Save as PDF through an isolated hidden iframe so the full multi-page booklet
  * and every rendered SVG diagram print cleanly without app layout clipping or popup blockers.
  */
-export const printNotesAsPdf = async (documentTitle, items, depthLabel = 'Study Notes') => {
+export const printNotesAsPdf = async (
+  documentTitle,
+  items,
+  depthLabel = 'Study Notes',
+  sourceType = 'pdf'
+) => {
   if (!items || items.length === 0) return;
-  const html = await buildBookletHtml(documentTitle, items, depthLabel, true);
+  const html = await buildBookletHtml(documentTitle, items, depthLabel, true, sourceType);
 
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

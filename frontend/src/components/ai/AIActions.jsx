@@ -50,36 +50,35 @@ const AIActions = ({ documentId }) => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white/80 backdrop-blur-xl border border-slate-200/60 rounded-2xl shadow-xl shadow-slate-200/40 p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-linear-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25">
+    <div className="space-y-4">
+      <div className="bg-(--bg-surface) border border-(--border-hairline) rounded-2xl p-5 sm:p-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 rounded-lg bg-(--accent-soft) border border-(--accent-border) flex items-center justify-center text-(--accent)">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">AI Assistant</h3>
-            <p className="text-xs text-slate-500">Powered by Google Gemini</p>
+            <h3 className="font-display text-lg font-semibold text-(--text-primary)">AI Actions</h3>
+            <p className="text-xs text-(--text-muted)">Powered by Google Gemini</p>
           </div>
         </div>
 
-        <div className="space-y-5">
-          {/* Generate Summary */}
-          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-4">
+          <div className="p-4 sm:p-5 rounded-xl bg-(--bg-app) border border-(--border-hairline) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-(--bg-surface) border border-(--border-hairline) text-(--text-secondary) flex items-center justify-center shrink-0">
+                <BookOpen className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-slate-900">Generate Summary</h4>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Get a concise, structured summary highlighting the main ideas and key takeaways.
+                <h4 className="text-sm font-semibold text-(--text-primary)">Generate Summary</h4>
+                <p className="text-xs text-(--text-secondary) mt-0.5">
+                  Get a concise, structured overview highlighting the main ideas and key takeaways.
                 </p>
               </div>
             </div>
             <button
               onClick={handleGenerateSummary}
               disabled={summaryLoading}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 disabled:opacity-50 transition-all whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors whitespace-nowrap"
             >
               {summaryLoading ? (
                 <>
@@ -92,31 +91,33 @@ const AIActions = ({ documentId }) => {
             </button>
           </div>
 
-          {/* Explain a Concept */}
-          <form onSubmit={handleExplainConcept} className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/60 space-y-4">
+          <form
+            onSubmit={handleExplainConcept}
+            className="p-4 sm:p-5 rounded-xl bg-(--bg-app) border border-(--border-hairline) space-y-3.5"
+          >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                <Lightbulb className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-(--bg-surface) border border-(--border-hairline) text-(--text-secondary) flex items-center justify-center shrink-0">
+                <Lightbulb className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-slate-900">Explain a Concept</h4>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Enter any topic or term from this document for a clear explanation with examples.
+                <h4 className="text-sm font-semibold text-(--text-primary)">Explain a Concept</h4>
+                <p className="text-xs text-(--text-secondary) mt-0.5">
+                  Enter any topic or term for a clear explanation with concrete examples.
                 </p>
               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
                 value={concept}
                 onChange={(e) => setConcept(e.target.value)}
                 placeholder="e.g., Virtual Memory, Deadlock, Normalization..."
-                className="flex-1 h-11 px-4 border-2 border-slate-200 rounded-xl bg-white text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:border-emerald-500 transition-all"
+                className="flex-1 h-11 px-3.5 border border-(--border-strong) rounded-lg bg-(--bg-surface) text-(--text-primary) placeholder:text-(--text-muted) text-sm focus:outline-none focus:border-(--accent) focus:ring-3 focus:ring-(--accent)/15 transition-all"
               />
               <button
                 type="submit"
                 disabled={explainLoading || !concept.trim()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 disabled:opacity-50 transition-all whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors whitespace-nowrap"
               >
                 {explainLoading ? (
                   <>
@@ -133,9 +134,7 @@ const AIActions = ({ documentId }) => {
       </div>
 
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={modalTitle} maxWidth="max-w-2xl">
-        <div className="prose prose-slate max-w-none">
-          <MarkdownRenderer content={modalContent} />
-        </div>
+        <MarkdownRenderer content={modalContent} />
       </Modal>
     </div>
   );

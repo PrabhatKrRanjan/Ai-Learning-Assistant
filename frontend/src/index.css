@@ -1,19 +1,77 @@
-@import url('https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..900;1,100..900&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-display: "Urbanist", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --breakpoint-3xl: 1920px;
+}
+
+:root {
+  color-scheme: light;
+  --bg-app: #faf9f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f2ee;
+  --bg-elevated: #ffffff;
+  --border-hairline: #e7e5e0;
+  --border-strong: #d4d0c8;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --accent: #0f766e;
+  --accent-hover: #0d645d;
+  --accent-soft: #ecfdf5;
+  --accent-border: #a7f3d0;
+  --accent-text: #065f46;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-app: #0b0f14;
+  --bg-surface: #111827;
+  --bg-subtle: #161e2b;
+  --bg-elevated: #141b24;
+  --border-hairline: #1f2937;
+  --border-strong: #334155;
+  --text-primary: #f3f4f6;
+  --text-secondary: #94a3b8;
+  --text-muted: #7b8ba1;
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-border: rgba(16, 185, 129, 0.32);
+  --accent-text: #34d399;
 }
 
 @layer base {
   html {
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: #fcfbfc;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
   }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @media print {

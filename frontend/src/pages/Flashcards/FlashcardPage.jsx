@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 
 const difficultyStyles = {
-  easy: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  medium: 'bg-amber-50 text-amber-700 border-amber-200',
-  hard: 'bg-red-50 text-red-700 border-red-200',
+  easy: 'bg-(--accent-soft) text-(--accent-text) border-(--accent-border)',
+  medium: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
+  hard: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25',
 };
 
 const FlashcardPage = () => {
@@ -106,13 +106,13 @@ const FlashcardPage = () => {
   if (loading) return <Spinner />;
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-3xl mx-auto">
       <Link
         to={`/documents/${documentId}`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-600 transition-colors mb-4"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-(--text-secondary) hover:text-(--text-primary) transition-colors mb-4"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Document
+        Back to Study Set
       </Link>
 
       <PageHeader
@@ -122,7 +122,7 @@ const FlashcardPage = () => {
         <button
           onClick={handleGenerate}
           disabled={generating}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 disabled:opacity-50 transition-all"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
         >
           {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {generating ? 'Generating...' : 'Generate New Set'}
@@ -133,24 +133,23 @@ const FlashcardPage = () => {
         <EmptyState
           icon={BookOpen}
           title="No flashcards found"
-          description="Generate a flashcard set from this document to start studying."
+          description="Generate a flashcard set from this study set to start studying."
           actionLabel="Generate Flashcards"
           onAction={handleGenerate}
         />
       ) : (
-        <div className="space-y-6">
-          {/* Progress */}
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-slate-700">
-              Card {currentIndex + 1} of {cards.length}
+        <div className="space-y-5">
+          <div className="flex items-center justify-between text-xs font-mono text-(--text-secondary) tabular-nums">
+            <span>
+              CARD {currentIndex + 1} / {cards.length}
             </span>
-            <span className="text-slate-500">
+            <span>
               {cards.filter((c) => c.reviewCount > 0).length} / {cards.length} reviewed
             </span>
           </div>
-          <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-(--bg-subtle) rounded-full overflow-hidden">
             <div
-              className="h-full bg-linear-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-300"
+              className="h-full bg-(--accent) rounded-full transition-all duration-300"
               style={{ width: `${((currentIndex + 1) / cards.length) * 100}%` }}
             />
           </div>
@@ -158,59 +157,60 @@ const FlashcardPage = () => {
           {/* Interactive Card */}
           <div
             onClick={() => setIsFlipped((prev) => !prev)}
-            className="cursor-pointer select-none min-h-[320px] bg-white/90 backdrop-blur-xl border border-slate-200/60 rounded-3xl shadow-2xl shadow-slate-200/60 p-8 md:p-10 flex flex-col justify-between hover:border-emerald-300 transition-all duration-200"
+            className="cursor-pointer select-none min-h-[260px] sm:min-h-[320px] bg-(--bg-surface) border border-(--border-hairline) hover:border-(--border-strong) rounded-2xl p-6 sm:p-9 flex flex-col justify-between transition-colors"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span
-                  className={`px-3 py-1 text-xs font-semibold rounded-full border capitalize ${
+                  className={`font-mono px-2.5 py-0.5 text-[10.5px] font-medium rounded border uppercase ${
                     difficultyStyles[currentCard.difficulty] || difficultyStyles.medium
                   }`}
                 >
                   {currentCard.difficulty || 'medium'}
                 </span>
-                <span className="px-3 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">
+                <span className="font-mono px-2.5 py-0.5 text-[10.5px] font-medium rounded bg-(--bg-subtle) border border-(--border-hairline) text-(--text-secondary) uppercase">
                   {isFlipped ? 'Answer' : 'Question'}
                 </span>
               </div>
 
               <button
                 onClick={handleToggleStar}
-                className={`p-2.5 rounded-xl transition-all ${
+                className={`p-2 rounded-lg transition-colors ${
                   currentCard.isStarred
-                    ? 'bg-amber-50 text-amber-500 hover:bg-amber-100'
-                    : 'bg-slate-50 text-slate-400 hover:text-amber-500 hover:bg-amber-50'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : 'bg-(--bg-subtle) text-(--text-muted) hover:text-amber-500'
                 }`}
                 aria-label="Toggle star"
               >
-                <Star className={`w-5 h-5 ${currentCard.isStarred ? 'fill-amber-400' : ''}`} />
+                <Star className={`w-4.5 h-4.5 ${currentCard.isStarred ? 'fill-amber-400' : ''}`} />
               </button>
             </div>
 
-            <div className="my-8 text-center">
+            <div className="my-6 sm:my-8 text-center">
               <p
-                className={`text-xl md:text-2xl font-medium leading-relaxed ${
-                  isFlipped ? 'text-emerald-700' : 'text-slate-900'
+                className={`font-display text-xl sm:text-2xl font-medium leading-relaxed break-words ${
+                  isFlipped ? 'text-(--accent-text)' : 'text-(--text-primary)'
                 }`}
               >
                 {isFlipped ? currentCard.answer : currentCard.question}
               </p>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center justify-between text-xs text-(--text-muted)">
               <span className="inline-flex items-center gap-1.5">
                 <RotateCcw className="w-3.5 h-3.5" />
-                Click card to flip
+                Tap card to flip
               </span>
-              <span>Reviewed {currentCard.reviewCount || 0} time{currentCard.reviewCount === 1 ? '' : 's'}</span>
+              <span className="font-mono tabular-nums">
+                {currentCard.reviewCount || 0} review{currentCard.reviewCount === 1 ? '' : 's'}
+              </span>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2.5 sm:gap-3">
             <button
               onClick={handlePrev}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--bg-surface) border border-(--border-hairline) hover:border-(--border-strong) text-(--text-primary) text-xs sm:text-sm font-semibold rounded-lg transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
               Previous
@@ -218,15 +218,15 @@ const FlashcardPage = () => {
 
             <button
               onClick={handleReview}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-sm font-semibold rounded-xl transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--accent-soft) border border-(--accent-border) text-(--accent-text) hover:bg-(--accent)/15 text-xs sm:text-sm font-semibold rounded-lg transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Mark as Reviewed
+              Mark Reviewed
             </button>
 
             <button
               onClick={handleNext}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors"
             >
               Next
               <ChevronRight className="w-4 h-4" />

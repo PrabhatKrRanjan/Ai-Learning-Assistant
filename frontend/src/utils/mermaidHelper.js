@@ -1,49 +1,67 @@
-let mermaidPromise = null;
+let mermaidInstancePromise = null;
+
+const getMermaidThemeVariables = (mode = 'light') => {
+  if (mode === 'dark') {
+    return {
+      primaryColor: '#132a27',
+      primaryTextColor: '#f3f4f6',
+      primaryBorderColor: '#10b981',
+      lineColor: '#34d399',
+      secondaryColor: '#141b24',
+      tertiaryColor: '#0f172a',
+      clusterBkg: '#141b24',
+      clusterBorder: '#334155',
+      edgeLabelBackground: '#111827',
+      textColor: '#f3f4f6',
+    };
+  }
+  return {
+    primaryColor: '#ecfdf5',
+    primaryTextColor: '#111827',
+    primaryBorderColor: '#0f766e',
+    lineColor: '#0f766e',
+    secondaryColor: '#faf9f6',
+    tertiaryColor: '#f3f2ee',
+    clusterBkg: '#faf9f6',
+    clusterBorder: '#d4d0c8',
+    edgeLabelBackground: '#ffffff',
+    textColor: '#111827',
+  };
+};
 
 /**
- * Lazy-load Mermaid once and configure it strictly (XSS-safe + spacious emerald/teal theme).
+ * Lazy-load Mermaid once and re-initialize theme cleanly for Light / Dark / Print modes.
  */
-export const loadMermaid = async () => {
-  if (!mermaidPromise) {
-    mermaidPromise = import('mermaid').then((mod) => {
-      const m = mod.default;
-      m.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        theme: 'base',
-        fontFamily: 'Urbanist, sans-serif',
-        themeVariables: {
-          primaryColor: '#ecfdf5',
-          primaryTextColor: '#0f172a',
-          primaryBorderColor: '#10b981',
-          lineColor: '#0f766e',
-          secondaryColor: '#f0fdfa',
-          tertiaryColor: '#f8fafc',
-          clusterBkg: '#f8fafc',
-          clusterBorder: '#cbd5e1',
-          edgeLabelBackground: '#ffffff',
-        },
-        flowchart: {
-          curve: 'basis',
-          nodeSpacing: 45,
-          rankSpacing: 55,
-          padding: 18,
-          diagramPadding: 14,
-          wrappingWidth: 220,
-          subGraphTitleMargin: { top: 8, bottom: 10 },
-          htmlLabels: false,
-        },
-      });
-      return m;
-    });
+export const loadMermaid = async (mode = 'light') => {
+  if (!mermaidInstancePromise) {
+    mermaidInstancePromise = import('mermaid').then((mod) => mod.default);
   }
-  return mermaidPromise;
+  const m = await mermaidInstancePromise;
+  m.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    theme: 'base',
+    fontFamily: '"Plus Jakarta Sans", sans-serif',
+    themeVariables: getMermaidThemeVariables(mode),
+    flowchart: {
+      curve: 'basis',
+      nodeSpacing: 45,
+      rankSpacing: 55,
+      padding: 18,
+      diagramPadding: 14,
+      wrappingWidth: 220,
+      subGraphTitleMargin: { top: 8, bottom: 10 },
+      htmlLabels: false,
+    },
+  });
+  return m;
 };
 
 /**
  * Sanitize common LLM Mermaid formatting mistakes before parsing:
  * - strip accidental code fences and inline HTML tags
  * - auto-quote unquoted flowchart node labels, decision labels, edge labels, and subgraph titles
+ * - deduplicate identical repeated pure edge lines (LLMs often re-list subgraph edges at the bottom)
  */
 export const sanitizeMermaidCode = (raw) => {
   if (!raw || typeof raw !== 'string') return '';
@@ -58,13 +76,11 @@ export const sanitizeMermaidCode = (raw) => {
   if (/^\s*(flowchart|graph)\b/i.test(cleaned)) {
     const quoteLabel = (rawLabel) => `"${rawLabel.replace(/"/g, "'").trim()}"`;
 
-    // Quote subgraph bracket titles: subgraph id[Title] -> subgraph id["Title"]
     cleaned = cleaned.replace(
       /^(\s*subgraph\s+[A-Za-z0-9_-]+\s*)\[([^"\]\n]+)\]/gim,
       (_match, prefix, title) => `${prefix}[${quoteLabel(title)}]`
     );
 
-    // Quote rectangular node labels (preserving cylinder [(...)], subroutine [[...]], and parallelogram shapes)
     cleaned = cleaned.replace(
       /(\b[A-Za-z0-9_-]+)\[([^"\]\n]+)\]/g,
       (match, id, label) => {
@@ -77,19 +93,16 @@ export const sanitizeMermaidCode = (raw) => {
       }
     );
 
-    // Quote decision diamond labels: D{Condition?} -> D{"Condition?"}
     cleaned = cleaned.replace(
       /(\b[A-Za-z0-9_-]+)\{([^"}\n]+)\}/g,
       (_match, id, label) => `${id}{${quoteLabel(label)}}`
     );
 
-    // Quote edge labels after arrows only (never match across newlines or stray pipes)
     cleaned = cleaned.replace(
       /(-->|---|-\.->|==>)\|([^"|\n]+)\|/g,
       (_match, arrow, label) => `${arrow}|${quoteLabel(label)}|`
     );
 
-    // Deduplicate identical flowchart edges (LLMs often re-list subgraph edges at the bottom)
     const seenEdges = new Set();
     const edgeWithLabelOrBare =
       /^\s*([A-Za-z0-9_-]+)(?:\[[^\]]*\]|\{[^}]*\}|\([^)]*\))?\s*(-->|---|-\.->|==>)\s*(?:\|"([^"]*)"\|\s*)?([A-Za-z0-9_-]+)(?:\[[^\]]*\]|\{[^}]*\}|\([^)]*\))?\s*$/;

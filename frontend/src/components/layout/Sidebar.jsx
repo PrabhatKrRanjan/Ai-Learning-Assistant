@@ -1,98 +1,133 @@
 import React from 'react';
-import { NavLink, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import {
   LayoutDashboard,
-  FileText,
+  BookMarked,
   BookOpen,
   ClipboardCheck,
   User,
   LogOut,
   BrainCircuit,
-  X
-} from "lucide-react";
+  Plus,
+  Sun,
+  Moon,
+} from 'lucide-react';
 
-const Sidebar = ({ isSidebarOpen, toggleSidebar }) => {
+const NAV_LINKS = [
+  { to: '/dashboard', icon: LayoutDashboard, text: 'Dashboard' },
+  { to: '/documents', icon: BookMarked, text: 'Library' },
+  { to: '/flashcards', icon: BookOpen, text: 'Flashcards' },
+  { to: '/quizzes', icon: ClipboardCheck, text: 'Quizzes' },
+  { to: '/profile', icon: User, text: 'Profile' },
+];
+
+const Sidebar = () => {
   const { logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate('/login');
   };
 
-  const navLinks = [
-    { to: '/dashboard', icon: LayoutDashboard, text: 'Dashboard' },
-    { to: '/documents', icon: FileText, text: 'Documents' },
-    { to: '/flashcards', icon: BookOpen, text: 'Flashcards' },
-    { to: '/quizzes', icon: ClipboardCheck, text: 'Quizzes' },
-    { to: '/profile', icon: User, text: 'Profile' },
-  ];
-
   return (
-    <>
-      {/* Mobile Overlay */}
-      <div
-        className={`no-print fixed inset-0 bg-black/30 z-40 md:hidden transition-opacity duration-300 ${isSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
-        onClick={toggleSidebar}
-        aria-hidden="true"
-      />
-
-      {/* Sidebar */}
-      <aside
-        className={`no-print fixed top-0 left-0 h-full w-64 bg-white/90 backdrop-blur-lg border-r border-slate-200/60 z-50 md:relative md:w-64 md:shrink-0 md:flex md:flex-col md:translate-x-0 transition-transform duration-300 ease-in-out ${ 
-            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        {/* Logo & Close Button for mobile */}
-        <div className="flex items-center justify-between h-16 px-5 border-b border-slate-200/60">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-linear-to-br from-emerald-400 to-teal-500 shadow-md shadow-emerald-500/25">
-              <BrainCircuit size={20} strokeWidth={2.5} className="text-white" />
-            </div>
-            <h1 className="text-sm md:text-base font-bold text-slate-900 tracking-tight">AI Learning Assistant</h1>
-          </div>
-
-          {/* Close Button (Mobile) */}
-          <button onClick={toggleSidebar} className="md:hidden text-slate-500 hover:text-slate-800">
-            <X size={24} />
-          </button>
+    <aside className="no-print hidden md:flex md:flex-col md:w-56 lg:w-60 shrink-0 h-full bg-(--bg-surface) border-r border-(--border-hairline) z-30">
+      {/* Brand */}
+      <div className="flex items-center gap-2.5 h-16 px-4 lg:px-5 border-b border-(--border-hairline)">
+        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-(--accent) text-white shrink-0">
+          <BrainCircuit size={18} strokeWidth={2.25} />
         </div>
+        <span className="text-[14px] lg:text-[15px] font-semibold text-(--text-primary) tracking-tight truncate">
+          AI Learning Assistant
+        </span>
+      </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 px-3 py-6 space-y-1.5">
-          {navLinks.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              onClick={toggleSidebar}
-              className={({ isActive }) =>
-                `group flex items-center gap-3 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }`}
-            >{({ isActive}) => (
-                <>
-                    <link.icon size={18} strokeWidth={2.5} className={`transition-transform duration-200 ${isActive ? '' : 'group-hover:scale-110'}`}/>
-                    {link.text}
-                </>
-            )}
-            </NavLink>
-          ))}
-        </nav>
+      {/* Primary CTA */}
+      <div className="px-3 pt-4 pb-2">
+        <button
+          type="button"
+          onClick={() => navigate('/documents?create=pdf')}
+          className="w-full inline-flex items-center justify-center gap-2 h-9 px-3 bg-(--accent) hover:bg-(--accent-hover) text-white text-[13px] font-semibold rounded-lg transition-colors"
+        >
+          <Plus size={16} strokeWidth={2.5} />
+          New Study Set
+        </button>
+      </div>
 
-        {/* Logout Section */}
-        <div className="px-3 py-4 border-t border-slate-200/60">
-          <button
-            onClick={handleLogout}
-            className="group flex items-center gap-3 w-full px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-red-50 hover:text-red-600 rounded-xl transition-all duration-200"
+      {/* Navigation */}
+      <nav className="flex-1 px-3 py-3 space-y-0.5">
+        {NAV_LINKS.map((link) => (
+          <NavLink
+            key={link.to}
+            to={link.to}
+            className={({ isActive }) =>
+              `relative group flex items-center gap-2.5 px-3 py-2 text-[13.5px] font-medium rounded-lg transition-colors ${
+                isActive
+                  ? 'bg-(--accent-soft) text-(--accent-text) font-semibold'
+                  : 'text-(--text-secondary) hover:bg-(--bg-subtle) hover:text-(--text-primary)'
+              }`
+            }
           >
-            <LogOut size={18} strokeWidth={2.5} className="transition-transform duration-200 group-hover:scale-110" />
-            Logout
-          </button>
-        </div>
-      </aside>
-    </>
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-(--accent)"
+                  />
+                )}
+                <link.icon
+                  size={17}
+                  strokeWidth={isActive ? 2.25 : 1.9}
+                  className={isActive ? 'text-(--accent)' : 'text-(--text-muted) group-hover:text-(--text-primary)'}
+                />
+                <span>{link.text}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* Footer: Theme Toggle + Logout */}
+      <div className="px-3 py-3 border-t border-(--border-hairline) space-y-1">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Toggle color theme"
+          className="flex items-center justify-between w-full px-3 py-2 text-[13px] font-medium text-(--text-secondary) hover:bg-(--bg-subtle) hover:text-(--text-primary) rounded-lg transition-colors"
+        >
+          <span className="inline-flex items-center gap-2.5">
+            {isDark ? <Moon size={16} className="text-(--accent)" /> : <Sun size={16} className="text-(--text-muted)" />}
+            {isDark ? 'Dark Focus' : 'Editorial Light'}
+          </span>
+          <span
+            className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors ${
+              isDark
+                ? 'bg-(--accent) border-(--accent)'
+                : 'bg-(--bg-subtle) border-(--border-strong)'
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                isDark ? 'translate-x-4' : 'translate-x-0.5'
+              }`}
+            />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="group flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium text-(--text-secondary) hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+        >
+          <LogOut size={16} strokeWidth={2} />
+          Logout
+        </button>
+      </div>
+    </aside>
   );
 };
 

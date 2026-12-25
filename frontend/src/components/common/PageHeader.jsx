@@ -2,12 +2,18 @@ import React from 'react';
 
 const PageHeader = ({ title, subtitle, children }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mb-1">{title}</h1>
-        {subtitle && <p className="text-slate-500 text-sm">{subtitle}</p>}
+    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-4 mb-6">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl sm:text-[32px] font-semibold text-(--text-primary) tracking-tight leading-tight break-words">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-(--text-secondary) text-[13.5px] sm:text-sm mt-1 break-words">
+            {subtitle}
+          </p>
+        )}
       </div>
-      {children && <div className="flex items-center gap-3">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">{children}</div>}
     </div>
   );
 };

@@ -21,21 +21,23 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' }) => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className={`relative w-full ${maxWidth} bg-white/95 backdrop-blur-xl border border-slate-200/60 rounded-3xl shadow-2xl shadow-slate-900/10 p-6 md:p-7 max-h-[90vh] overflow-y-auto`}
+        className={`relative w-full ${maxWidth} bg-(--bg-surface) border border-(--border-hairline) rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[88dvh] overflow-y-auto`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-semibold text-slate-900 tracking-tight">{title}</h3>
+        <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5 pb-3 border-b border-(--border-hairline)">
+          <h3 className="font-display text-lg sm:text-xl font-semibold text-(--text-primary) tracking-tight min-w-0 break-words">
+            {title}
+          </h3>
           <button
             onClick={onClose}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-lg text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-subtle) transition-colors"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
         {children}

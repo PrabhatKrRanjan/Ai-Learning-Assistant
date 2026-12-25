@@ -1,52 +1,56 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Bell, User, Menu } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { BrainCircuit, Moon, Sun } from 'lucide-react';
 
-const Header = ({ toggleSidebar }) => {
+const Header = () => {
   const { user } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const initials = (user?.username || 'U').slice(0, 1).toUpperCase();
 
   return (
-    <header className="no-print sticky top-0 z-40 w-full h-16 bg-white/80 backdrop-blur-xl border-b border-slate-200/60">
-      <div className="flex items-center justify-between h-full px-6">
-        {/* Mobile Menu Button */}
-        <button
-          onClick={toggleSidebar}
-          className="md:hidden inline-flex items-center justify-center w-10 h-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all duration-200"
-          aria-label="Toggle sidebar"
-        >
-          <Menu size={24} />
-        </button>
+    <header className="no-print sticky top-0 z-30 w-full h-14 bg-(--bg-surface)/90 backdrop-blur-md border-b border-(--border-hairline) shrink-0">
+      <div className="flex items-center justify-between h-full px-4 sm:px-6 md:px-8">
+        {/* Compact Brand Header on Mobile */}
+        <Link to="/dashboard" className="md:hidden flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-(--accent) text-white shrink-0">
+            <BrainCircuit size={17} strokeWidth={2.25} />
+          </div>
+          <span className="text-[14px] font-semibold text-(--text-primary) tracking-tight truncate">
+            AI Learning Assistant
+          </span>
+        </Link>
 
-        {/* Spacer for mobile */}
-        <div className="hidden md:block"></div>
-        <div className="flex items-center gap-3">
-          {/* Notification Button */}
+        {/* Desktop Spacer */}
+        <div className="hidden md:block" />
+
+        {/* Right Controls: Theme Toggle (mobile/quick) + Profile */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
-            className="relative inline-flex items-center justify-center w-10 h-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all duration-200 group"
-            aria-label="Notifications"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-(--border-hairline) bg-(--bg-surface) text-(--text-secondary) hover:bg-(--bg-subtle) hover:text-(--text-primary) transition-colors"
           >
-            <Bell size={20} strokeWidth={2} className="group-hover:scale-110 transition-transform duration-200"/>
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white"></span>
+            {isDark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
 
-          {/* User Profile */}
           <Link
             to="/profile"
-            className="flex items-center gap-3 pl-3 border-l border-slate-200/60 group"
+            className="flex items-center gap-2.5 px-2 py-1 rounded-lg hover:bg-(--bg-subtle) transition-colors"
           >
-            <div className="flex items-center gap-3 px-2 py-1.5 rounded-xl group-hover:bg-slate-50 transition-all duration-200">
-              <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 group-hover:shadow-lg group-hover:shadow-emerald-500/30 transition-all duration-200">
-                <User size={18} strokeWidth={2.5} className="text-white" />
-              </div>
-              <div className="hidden sm:block text-left leading-tight">
-                <p className="text-sm font-semibold text-slate-900">
-                  {user?.username || 'User'}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {user?.email || 'user@example.com'}
-                </p>
-              </div>
+            <div className="w-8 h-8 rounded-full bg-(--accent-soft) border border-(--accent-border) flex items-center justify-center text-(--accent-text) text-xs font-bold shrink-0">
+              {initials}
+            </div>
+            <div className="hidden sm:block text-left leading-tight">
+              <p className="text-[13px] font-semibold text-(--text-primary)">
+                {user?.username || 'User'}
+              </p>
+              <p className="text-[11px] text-(--text-muted) font-mono">
+                {user?.email || 'user@example.com'}
+              </p>
             </div>
           </Link>
         </div>

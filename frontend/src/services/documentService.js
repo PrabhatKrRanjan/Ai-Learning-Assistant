@@ -23,6 +23,28 @@ const uploadDocument = async (formData) => {
     }
 };
 
+const uploadImages = async (formData) => {
+    try {
+        const response = await axiosInstance.post(API_PATHS.DOCUMENTS.UPLOAD_IMAGES, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            }
+        });
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to upload note photos. Please check file sizes and formats." };
+    }
+};
+
+const createTopicStudyPack = async (payload) => {
+    try {
+        const response = await axiosInstance.post(API_PATHS.DOCUMENTS.CREATE_TOPIC, payload);
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to generate topic study pack. Please try again." };
+    }
+};
+
 const deleteDocument = async (id) => {
     try {
         const response = await axiosInstance.delete(API_PATHS.DOCUMENTS.DELETE_DOCUMENT(id)); 
@@ -44,6 +66,8 @@ const getDocumentById = async (id) => {
 const documentService = {
     getDocuments,
     uploadDocument,
+    uploadImages,
+    createTopicStudyPack,
     deleteDocument,
     getDocumentById
 };
