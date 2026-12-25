@@ -15,6 +15,7 @@ const QuizTab = ({ documentId, documentTitle }) => {
 
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   const [numQuestions, setNumQuestions] = useState(5);
+  const [difficulty, setDifficulty] = useState('mixed');
   const [quizTitle, setQuizTitle] = useState('');
   const [generating, setGenerating] = useState(false);
 
@@ -42,6 +43,7 @@ const QuizTab = ({ documentId, documentTitle }) => {
     try {
       await aiService.generateQuiz(documentId, {
         numQuestions: Number(numQuestions),
+        difficulty,
         title: quizTitle.trim() || `${documentTitle || 'Document'} - Quiz`,
       });
       toast.success('Quiz generated successfully!');
@@ -124,10 +126,15 @@ const QuizTab = ({ documentId, documentTitle }) => {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs text-slate-600 mb-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-4">
                   <span className="px-2.5 py-1 rounded-full bg-slate-100 font-medium">
                     {quiz.totalQuestions || quiz.questions?.length || 0} Questions
                   </span>
+                  {quiz.chapterTitle && (
+                    <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium truncate max-w-[200px]">
+                      Ch. {(quiz.chapterIndex ?? 0) + 1}: {quiz.chapterTitle}
+                    </span>
+                  )}
                   {isCompleted ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
                       <Award className="w-3.5 h-3.5" />
@@ -190,6 +197,27 @@ const QuizTab = ({ documentId, documentTitle }) => {
               onChange={(e) => setNumQuestions(e.target.value)}
               className="w-full h-11 px-4 border-2 border-slate-200 rounded-xl bg-slate-50/50 text-slate-900 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
             />
+          </div>
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
+              Difficulty
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {['mixed', 'easy', 'medium', 'hard'].map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setDifficulty(level)}
+                  className={`py-2 text-xs font-semibold rounded-xl border capitalize transition-all ${
+                    difficulty === level
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex justify-end gap-3">
             <button

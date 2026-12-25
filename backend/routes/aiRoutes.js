@@ -3,6 +3,10 @@ import {
   generateFlashcards,
   generateQuiz,
   generateSummary,
+  generateOutline,
+  generateChapterNote,
+  getStudyNotes,
+  deleteStudyNote,
   chat,
   explainConcept,
   getChatHistory
@@ -14,10 +18,14 @@ const router = express.Router();
 
 router.use(protect);
 
-// Apply rate limiting only to Gemini-powered POST endpoints (not chat history reads)
+// Apply rate limiting only to Gemini-powered POST endpoints (not read/delete routes)
 router.post('/generate-flashcards', aiLimiter, generateFlashcards);
 router.post('/generate-quiz', aiLimiter, generateQuiz);
 router.post('/generate-summary', aiLimiter, generateSummary);
+router.post('/generate-outline', aiLimiter, generateOutline);
+router.post('/generate-chapter-note', aiLimiter, generateChapterNote);
+router.get('/study-notes/:documentId', getStudyNotes);
+router.delete('/study-notes/:noteId', deleteStudyNote);
 router.post('/chat', aiLimiter, chat);
 router.post('/explain-concept', aiLimiter, explainConcept);
 router.get('/chat-history/:documentId', getChatHistory);

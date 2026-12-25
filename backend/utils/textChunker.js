@@ -1,133 +1,275 @@
+const SYNTHETIC_PAGE_CHARS = 2500;
+
 /**
- * Split text into chunks for better processing
- * @params {String} text - Full text to be chunked
- * @params {Number} chunkSize - Target size per chunk (in words)
- * @params {Number} overlap - Number of words to overlap between chunks
- * @returns {Array<{content: string, chunkIndex: number, pageNumber: number}>} - An array of text chunks
+ * Normalize whitespace while preserving paragraph breaks (\n\n).
+ * @param {string} text
+ * @returns {string}
  */
-export const chunkText = (text, chunkSize = 500, overlap = 50) => {
-    if (!text || typeof text !== 'string') {
-        return [];
-    }
+const normalizeText = (text) => {
+    if (!text || typeof text !== 'string') return '';
+    return text
+        .replace(/\r\n/g, '\n')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/\n /g, '\n')
+        .replace(/ \n/g, '\n')
+        .trim();
+};
 
-    // Clean text while preserving paragraphs structure
-    const cleanedText = text
-    .replace(/\r\n/g, '\n') // Normalize newlines
-    .replace(/\s+/g, ' ') // Replace multiple spaces with a single space
-    .replace(/\n /g, '\n') // Remove spaces at the start of lines
-    .replace(/ \n/g, '\n') // Remove spaces at the end of lines
-    .trim();
+/**
+ * Split a single text block into overlapping word chunks tagged with a pageNumber.
+ * @param {string} text
+ * @param {number} chunkSize
+ * @param {number} overlap
+ * @param {number} pageNumber
+ * @param {number} startChunkIndex
+ * @returns {Array<{content: string, chunkIndex: number, pageNumber: number}>}
+ */
+const splitTextIntoChunks = (text, chunkSize, overlap, pageNumber, startChunkIndex) => {
+    const cleanedText = normalizeText(text);
+    if (!cleanedText) return [];
 
-    // Try to split by paragraphs (single or double newlines)
-    const paragraphs = cleanedText.split('\n\n').filter(p => p.trim());
-
+    const paragraphs = cleanedText.split('\n\n').filter((p) => p.trim());
     const chunks = [];
     let currentChunk = [];
     let currentWordCount = 0;
-    let chunkIndex = 0;
+    let chunkIndex = startChunkIndex;
+
+    const pushWordsChunk = (words) => {
+        const step = Math.max(1, chunkSize - overlap);
+        for (let i = 0; i < words.length; i += step) {
+            const slice = words.slice(i, i + chunkSize);
+            if (slice.length > 0) {
+                chunks.push({
+                    content: slice.join(' '),
+                    chunkIndex: chunkIndex++,
+                    pageNumber,
+                });
+            }
+            if (i + chunkSize >= words.length) break;
+        }
+    };
 
     for (const paragraph of paragraphs) {
-        const paragraphWords = paragraph.trim().split(/\s+/);
-        const paragraphWordCount = paragraphWords.length;
+        const words = paragraph.trim().split(/\s+/).filter(Boolean);
+        const wordCount = words.length;
 
-        // If adding this paragraph exceeds the chunk size, finalize the current chunk
-        if (paragraphWordCount > chunkSize) {
+        if (wordCount > chunkSize) {
             if (currentChunk.length > 0) {
                 chunks.push({
                     content: currentChunk.join('\n\n'),
                     chunkIndex: chunkIndex++,
-                    pageNumber: 0,
+                    pageNumber,
                 });
                 currentChunk = [];
                 currentWordCount = 0;
             }
-
-            // Split large paragraph inot word-based chunks
-            for (let i = 0; i < paragraphWordCount; i += chunkSize - overlap) {
-                const chunkWords = paragraphWords.slice(i, i + chunkSize);
-                chunks.push({
-                    content: chunkWords.join(' '),
-                    chunkIndex: chunkIndex++,
-                    pageNumber: 0,
-                });
-
-                if (i + chunkSize >= paragraphWords.length) break;
-            }
+            pushWordsChunk(words);
             continue;
-        } 
+        }
 
-        // if adding this paragraph exceeds the chunk size, save current chunk
-        if (currentWordCount + paragraphWordCount > chunkSize && currentChunk.length > 0) {
+        if (currentWordCount + wordCount > chunkSize && currentChunk.length > 0) {
             chunks.push({
                 content: currentChunk.join('\n\n'),
                 chunkIndex: chunkIndex++,
-                pageNumber: 0,
+                pageNumber,
             });
-
-            // Create orlap from previous chunk
-            const prevChunkText = currentChunk.join(' ');
-            const prevWords = prevChunkText.split(/\s+/);
+            const prevWords = currentChunk.join(' ').split(/\s+/).filter(Boolean);
             const overlapText = prevWords.slice(-Math.min(overlap, prevWords.length)).join(' ');
             currentChunk = [overlapText, paragraph.trim()];
-            currentWordCount = overlapText.split(/\s+/).length + paragraphWordCount;
+            currentWordCount = overlapText.split(/\s+/).filter(Boolean).length + wordCount;
         } else {
-            // Add paragraph to current chunk
             currentChunk.push(paragraph.trim());
-            currentWordCount += paragraphWordCount;
+            currentWordCount += wordCount;
         }
     }
 
-    // Add the last chunk if it has content
     if (currentChunk.length > 0) {
         chunks.push({
             content: currentChunk.join('\n\n'),
-            chunkIndex,
-            pageNumber: 0,
+            chunkIndex: chunkIndex++,
+            pageNumber,
         });
     }
 
-    // Fallback: If no chunks created, split by words
-    if (chunks.length === 0 && cleanedText.length > 0) {
-        const allWords = cleanedText.split(/\s+/);
-        for (let i = 0; i < allWords.length; i += chunkSize - overlap) {
-            const chunkWords = allWords.slice(i, i + chunkSize);
-            chunks.push({
-                content: chunkWords.join(' '),
-                chunkIndex: chunkIndex++,
-                pageNumber: 0,
-            });
-
-            if (i + chunkSize >= allWords.length) break;
-        }
+    if (chunks.length === 0) {
+        pushWordsChunk(cleanedText.split(/\s+/).filter(Boolean));
     }
 
     return chunks;
 };
 
 /**
- *  Find relevant chunks based on keywords matching
- * @param {Array<Object>} chunks - Array of text chunks
- * @params {String} query - The search query
- * @params {number} maxChunks - Maximum chunks to return
- * @returns {Array<{Object}>}
+ * Split full text into chunks (backward-compatible fallback when per-page data is unavailable).
+ * @param {string} text
+ * @param {number} chunkSize
+ * @param {number} overlap
+ * @returns {Array<{content: string, chunkIndex: number, pageNumber: number}>}
+ */
+export const chunkText = (text, chunkSize = 500, overlap = 50) => {
+    return splitTextIntoChunks(text, chunkSize, overlap, 1, 0);
+};
+
+/**
+ * Split per-page PDF text into chunks while preserving real 1-indexed page numbers.
+ * @param {Array<{num: number, text: string}>} pages
+ * @param {number} chunkSize
+ * @param {number} overlap
+ * @returns {Array<{content: string, chunkIndex: number, pageNumber: number}>}
+ */
+export const chunkPages = (pages, chunkSize = 500, overlap = 50) => {
+    if (!Array.isArray(pages) || pages.length === 0) return [];
+
+    const allChunks = [];
+    let nextIndex = 0;
+
+    for (const page of pages) {
+        const pageNum = typeof page.num === 'number' && page.num > 0 ? page.num : 1;
+        const pageChunks = splitTextIntoChunks(page.text, chunkSize, overlap, pageNum, nextIndex);
+        allChunks.push(...pageChunks);
+        nextIndex += pageChunks.length;
+    }
+
+    return allChunks;
+};
+
+/**
+ * Check whether a document has real per-page numbers saved on its chunks.
+ * Legacy documents created before page extraction have pageNumber === 0.
+ * @param {Object} document
+ * @returns {boolean}
+ */
+const hasRealPages = (document) =>
+    Array.isArray(document?.chunks) && document.chunks.some((c) => c.pageNumber > 0);
+
+/**
+ * Build synthetic page slices for legacy documents that only have extractedText.
+ * @param {string} extractedText
+ * @returns {Array<{num: number, text: string}>}
+ */
+const buildSyntheticPages = (extractedText) => {
+    const cleaned = normalizeText(extractedText);
+    if (!cleaned) return [];
+
+    const pages = [];
+    for (let i = 0; i < cleaned.length; i += SYNTHETIC_PAGE_CHARS) {
+        pages.push({
+            num: pages.length + 1,
+            text: cleaned.slice(i, i + SYNTHETIC_PAGE_CHARS),
+        });
+    }
+    return pages;
+};
+
+/**
+ * Group chunks into ordered per-page entries (real or synthetic fallback for legacy docs).
+ * @param {Object} document
+ * @returns {Array<{num: number, text: string}>}
+ */
+export const getDocumentPages = (document) => {
+    if (hasRealPages(document)) {
+        const pageMap = new Map();
+        for (const chunk of document.chunks) {
+            const p = chunk.pageNumber > 0 ? chunk.pageNumber : 1;
+            const existing = pageMap.get(p);
+            pageMap.set(p, existing ? `${existing}\n\n${chunk.content}` : chunk.content);
+        }
+        return Array.from(pageMap.entries())
+            .sort((a, b) => a[0] - b[0])
+            .map(([num, text]) => ({ num, text }));
+    }
+
+    return buildSyntheticPages(document?.extractedText || '');
+};
+
+/**
+ * Determine total page count for a document (real or synthetic for legacy docs).
+ * @param {Object} document
+ * @returns {number}
+ */
+export const getEffectivePageCount = (document) => {
+    if (document?.numPages > 0) return document.numPages;
+    const pages = getDocumentPages(document);
+    return pages.length > 0 ? pages[pages.length - 1].num : 1;
+};
+
+/**
+ * Build compact, page-marked input for chapter outline detection.
+ * Keeps full text for small/medium PDFs; for huge books, sends TOC/front pages
+ * plus heading-like lines and evenly sampled page excerpts so every page range is represented.
+ * @param {Object} document
+ * @param {number} maxChars
+ * @returns {{outlineText: string, numPages: number}}
+ */
+export const buildOutlineInput = (document, maxChars = 100000) => {
+    const pages = getDocumentPages(document);
+    const numPages = getEffectivePageCount(document);
+
+    const fullMarked = pages.map((p) => `[PAGE ${p.num}]\n${p.text}`).join('\n\n');
+    if (fullMarked.length <= maxChars) {
+        return { outlineText: fullMarked, numPages };
+    }
+
+    // Huge book mode: preserve full front matter (TOC), then headings + first/last snippet per page
+    const headingRegex = /^(chapter\s+\d+|part\s+\d+|unit\s+\d+|section\s+\d+|\d+(\.\d+)*\s+[A-Z]|[A-Z][A-Z\s:&-]{4,50}$)/i;
+    const compactSections = pages.map((p, idx) => {
+        if (idx < 8) {
+            return `[PAGE ${p.num}]\n${p.text.slice(0, 2200)}`;
+        }
+        const lines = p.text.split('\n').map((l) => l.trim()).filter(Boolean);
+        const headings = lines.filter((l) => headingRegex.test(l) && l.length < 90).slice(0, 5);
+        const preview = p.text.replace(/\s+/g, ' ').slice(0, 320);
+        const body = headings.length > 0 ? `Headings: ${headings.join(' | ')}\nExcerpt: ${preview}` : `Excerpt: ${preview}`;
+        return `[PAGE ${p.num}]\n${body}`;
+    });
+
+    return {
+        outlineText: compactSections.join('\n\n').slice(0, maxChars),
+        numPages,
+    };
+};
+
+/**
+ * Extract the text corresponding to an inclusive [startPage, endPage] range.
+ * @param {Object} document
+ * @param {number} startPage
+ * @param {number} endPage
+ * @returns {string}
+ */
+export const extractTextForPageRange = (document, startPage, endPage) => {
+    const pages = getDocumentPages(document);
+    const filtered = pages.filter((p) => p.num >= startPage && p.num <= endPage);
+    if (filtered.length === 0) {
+        return (document?.extractedText || '').slice(0, 120000);
+    }
+    return filtered.map((p) => `[PAGE ${p.num}]\n${p.text}`).join('\n\n');
+};
+
+/**
+ * Find relevant chunks based on keyword matching (RAG-lite retrieval).
+ * @param {Array<Object>} chunks
+ * @param {string} query
+ * @param {number} maxChunks
+ * @returns {Array<Object>}
  */
 export const findRelevantChunks = (chunks, query, maxChunks = 3) => {
-    if (!chunks || chunks.length === 0 || !query ) {
+    if (!chunks || chunks.length === 0 || !query) {
         return [];
-    };
+    }
 
-    // Common stop words to exclude
     const stopWords = new Set([
         'the', 'is', 'at', 'which', 'on', 'a', 'an', 'and', 'or', 'but',
         'in', 'with', 'to', 'for', 'of', 'as', 'by', 'this', 'that', 'it',
     ]);
 
-    // Extract keywords from query
-    const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w));
+    const queryWords = query
+        .toLowerCase()
+        .split(/\s+/)
+        .map((w) => w.replace(/[^a-z0-9]/g, ''))
+        .filter((w) => w.length > 2 && !stopWords.has(w));
 
     if (queryWords.length === 0) {
-        // Return clean chunk objects without mongoose metadata
-        return chunks.slice(0, maxChunks).map(chunk => ({
+        return chunks.slice(0, maxChunks).map((chunk) => ({
             content: chunk.content,
             chunkIndex: chunk.chunkIndex,
             pageNumber: chunk.pageNumber,
@@ -135,56 +277,43 @@ export const findRelevantChunks = (chunks, query, maxChunks = 3) => {
         }));
     }
 
-    const scoreChunk = chunks.map((chunk, index) => {
+    const scoredChunks = chunks.map((chunk, index) => {
         const content = chunk.content.toLowerCase();
-        const contentWords = content.split(/\s+/).length;
+        const contentWords = content.split(/\s+/).length || 1;
         let score = 0;
-    
-        // Score each query word
+
         for (const word of queryWords) {
-            // Exact word match (higher score)
-            const exactMatches = (content.match(new RegExp(`\\b${word}\\b`, 'g')) || []).length
+            const exactMatches = (content.match(new RegExp(`\\b${word}\\b`, 'g')) || []).length;
             score += exactMatches * 3;
-    
-            // Partical match (lower score)
-            const partialMatches = (content.match(new RegExp(word, 'g')) || []).length
+
+            const partialMatches = (content.match(new RegExp(word, 'g')) || []).length;
             score += Math.max(0, partialMatches - exactMatches) * 1.5;
         }
-    
-        // Bonus: Multiple query words found
-        const uniqueWordsFound = queryWords.filter(word => content.includes(word)).length;
-        if(uniqueWordsFound > 1) {
+
+        const uniqueWordsFound = queryWords.filter((word) => content.includes(word)).length;
+        if (uniqueWordsFound > 1) {
             score += uniqueWordsFound * 2;
         }
-    
-        // Normalize by content length
-        const normalizedScore = score / Math.sqrt(contentWords)
-    
-        // Small bonus for eqaelier chunks
+
+        const normalizedScore = score / Math.sqrt(contentWords);
         const positionBonus = 1 - (index / chunks.length) * 0.1;
-    
-        // Return clean object without Mongoose matadata
+
         return {
             content: chunk.content,
             chunkIndex: chunk.chunkIndex,
             pageNumber: chunk.pageNumber,
             _id: chunk._id,
             score: normalizedScore * positionBonus,
-            rawScore: score,
-            matchedWords: uniqueWordsFound
+            matchedWords: uniqueWordsFound,
         };
     });
-    
-    return scoreChunk
-    .filter(chunk => chunk.score > 0)
-    .sort((a, b) => {
-        if (b.score - a.score) {
-            return b.score - a.score;
-        }
-        if (b.matchedWords !== a.matchedWords) {
-            return b.matchedWords - a.matchedWords;
-        }
-        return a.chunkIndex - b.chunkIndex;
-    })
-    .slice(0, maxChunks);
+
+    return scoredChunks
+        .filter((chunk) => chunk.score > 0)
+        .sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            if (b.matchedWords !== a.matchedWords) return b.matchedWords - a.matchedWords;
+            return a.chunkIndex - b.chunkIndex;
+        })
+        .slice(0, maxChunks);
 };

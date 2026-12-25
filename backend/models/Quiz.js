@@ -16,6 +16,15 @@ const quizSchema = new mongoose.Schema({
         required: true,
         trim: true,
     },
+    chapterIndex: {
+        type: Number,
+        default: null,
+    },
+    chapterTitle: {
+        type: String,
+        default: null,
+        trim: true,
+    },
     questions: [{
         question: {
             type: String,

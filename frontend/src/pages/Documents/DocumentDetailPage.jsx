@@ -7,6 +7,7 @@ import ChatInterface from '../../components/ai/ChatInterface';
 import AIActions from '../../components/ai/AIActions';
 import FlashcardTab from '../../components/ai/FlashcardTab';
 import QuizTab from '../../components/ai/QuizTab';
+import StudyNotesTab from '../../components/ai/StudyNotesTab';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft,
@@ -14,6 +15,7 @@ import {
   MessageSquare,
   Sparkles,
   BookOpen,
+  BookMarked,
   BrainCircuit,
   ExternalLink,
   AlertCircle,
@@ -22,6 +24,7 @@ import {
 
 const TABS = [
   { id: 'content', label: 'Content', icon: FileText },
+  { id: 'study-notes', label: 'Study Notes', icon: BookMarked },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'ai-actions', label: 'AI Actions', icon: Sparkles },
   { id: 'flashcards', label: 'Flashcards', icon: BookOpen },
@@ -73,25 +76,34 @@ const DocumentDetailPage = () => {
     <div className="max-w-7xl mx-auto">
       <Link
         to="/documents"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-600 transition-colors mb-4"
+        className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-600 transition-colors mb-4"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Documents
       </Link>
 
-      <PageHeader title={document.title} subtitle={document.fileName}>
-        {document.filePath && (
-          <a
-            href={document.filePath}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors"
-          >
-            <ExternalLink className="w-4 h-4" />
-            Open PDF
-          </a>
-        )}
-      </PageHeader>
+      <div className="no-print">
+        <PageHeader
+          title={document.title}
+          subtitle={
+            document.numPages > 0
+              ? `${document.fileName} • ${document.numPages} page${document.numPages === 1 ? '' : 's'}`
+              : document.fileName
+          }
+        >
+          {document.filePath && (
+            <a
+              href={document.filePath}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Open PDF
+            </a>
+          )}
+        </PageHeader>
+      </div>
 
       {document.status === 'processing' && (
         <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-sm text-amber-800">
@@ -108,7 +120,7 @@ const DocumentDetailPage = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-slate-200/80">
+      <div className="no-print flex items-center gap-2 overflow-x-auto pb-2 mb-6 border-b border-slate-200/80">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -170,6 +182,13 @@ const DocumentDetailPage = () => {
         </div>
       )}
 
+      {activeTab === 'study-notes' && (
+        <StudyNotesTab
+          documentId={document._id}
+          documentTitle={document.title}
+          onSwitchTab={setActiveTab}
+        />
+      )}
       {activeTab === 'chat' && <ChatInterface documentId={document._id} />}
       {activeTab === 'ai-actions' && <AIActions documentId={document._id} />}
       {activeTab === 'flashcards' && <FlashcardTab documentId={document._id} />}

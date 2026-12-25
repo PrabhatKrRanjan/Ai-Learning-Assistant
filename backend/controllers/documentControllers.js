@@ -2,9 +2,10 @@ import Document from '../models/Document.js';
 import Flashcard from '../models/Flashcard.js';
 import Quiz from '../models/Quiz.js';
 import ChatHistory from '../models/ChatHistory.js';
+import StudyNote from '../models/StudyNote.js';
 import cloudinary, { isCloudinaryConfigured } from '../config/cloudinary.js';
 import { extractTextFromPDF } from '../utils/pdfParser.js';
-import { chunkText } from '../utils/textChunker.js'
+import { chunkPages, chunkText } from '../utils/textChunker.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -89,21 +90,22 @@ export const uploadDocument = async (req, res, next) => {
 
 const processPDF = async (documentId, filePath) => {
     try {
-        const { text } = await extractTextFromPDF(filePath);
+        const { text, pages, numPages } = await extractTextFromPDF(filePath);
 
-        if (!text?.trim()) throw new Error('No text extracted from PDF')
+        if (!text?.trim()) throw new Error('No text extracted from PDF');
 
-        // Create chunks
-        const chunks = chunkText(text, 500, 50);
+        // Preserve real 1-indexed page numbers on every chunk (fallback to chunkText if pages missing)
+        const chunks = pages.length > 0 ? chunkPages(pages, 500, 50) : chunkText(text, 500, 50);
 
         // Update document
         await Document.findByIdAndUpdate(documentId, {
             extractedText: text,
-            chunks: chunks,
-            status: 'ready'
+            chunks,
+            numPages: numPages || pages.length || 1,
+            status: 'ready',
         });
 
-        console.log(`Document ${documentId} processed successfully`)
+        console.log(`Document ${documentId} processed successfully (${numPages} pages, ${chunks.length} chunks)`);
     } catch (error) {
         console.error(`Error processing document ${documentId}`, error)
         try {
@@ -189,18 +191,23 @@ export const getDocument = async (req, res, next) => {
             })
         }
 
-        // Get count of associated flashcards and quizzes
-        const flashcardCount = await Flashcard.countDocuments({ documentId: document._id, userId: req.user._id })
-        const quizCount = await Quiz.countDocuments({ documentId: document._id, userId: req.user._id })
+        // Get count of associated flashcards, quizzes, and study notes
+        const [flashcardCount, quizCount, studyNoteCount] = await Promise.all([
+            Flashcard.countDocuments({ documentId: document._id, userId: req.user._id }),
+            Quiz.countDocuments({ documentId: document._id, userId: req.user._id }),
+            StudyNote.countDocuments({ documentId: document._id, userId: req.user._id }),
+        ]);
 
         // Update last accessed
         document.lastAccessed = Date.now();
         await document.save();
 
-        // Continue document data with counts
+        // Combine document data with counts
         const documentData = document.toObject();
         documentData.flashcardCount = flashcardCount;
         documentData.quizCount = quizCount;
+        documentData.studyNoteCount = studyNoteCount;
+        documentData.chapterCount = document.chapters?.length || 0;
 
         res.status(200).json({
             success: true,
@@ -241,11 +248,12 @@ export const deleteDocument = async (req, res, next) => {
             await fs.unlink(localPath).catch(() => {});
         }
 
-        // Cascade delete associated flashcards, quizzes, and chat history
+        // Cascade delete associated flashcards, quizzes, chat history, and study notes
         await Promise.all([
             Flashcard.deleteMany({ documentId: document._id, userId: req.user._id }),
             Quiz.deleteMany({ documentId: document._id, userId: req.user._id }),
             ChatHistory.deleteMany({ documentId: document._id, userId: req.user._id }),
+            StudyNote.deleteMany({ documentId: document._id, userId: req.user._id }),
         ]);
 
         // Delete document

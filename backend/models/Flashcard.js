@@ -11,6 +11,15 @@ const flashcardSchema = new mongoose.Schema ({
         ref: 'Document',
         required: true,
     },
+    chapterIndex: {
+        type: Number,
+        default: null,
+    },
+    chapterTitle: {
+        type: String,
+        default: null,
+        trim: true,
+    },
     cards: [
         {
             question: { type: String, required: true, trim: true },

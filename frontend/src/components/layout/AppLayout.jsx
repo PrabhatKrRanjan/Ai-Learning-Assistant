@@ -10,7 +10,7 @@ const AppLayout = ({ children }) => {
   };
 
   return (
-    <div className="flex h-screen bg-neutral-50 text-neutral-900">
+    <div className="app-shell flex h-screen bg-neutral-50 text-neutral-900">
       {/* Sidebar */}
       <Sidebar 
         isSidebarOpen={isSidebarOpen} 
@@ -18,7 +18,7 @@ const AppLayout = ({ children }) => {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="app-main-wrap flex-1 flex flex-col overflow-hidden">
         {/* Header */}
         <Header toggleSidebar={toggleSidebar} />
 

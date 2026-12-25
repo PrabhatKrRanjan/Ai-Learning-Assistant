@@ -28,6 +28,10 @@ const chatHistorySchema = new mongoose.Schema({
         relevantChunks: {
             type: [Number],
             default: []
+        },
+        relevantPages: {
+            type: [Number],
+            default: []
         }
     }]
 }, { timestamps: true})

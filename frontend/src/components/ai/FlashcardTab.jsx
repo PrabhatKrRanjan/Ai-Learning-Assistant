@@ -14,6 +14,7 @@ const FlashcardTab = ({ documentId }) => {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [count, setCount] = useState(10);
+  const [difficulty, setDifficulty] = useState('mixed');
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -38,7 +39,10 @@ const FlashcardTab = ({ documentId }) => {
     e.preventDefault();
     setGenerating(true);
     try {
-      await aiService.generateFlashcards(documentId, { count: Number(count) });
+      await aiService.generateFlashcards(documentId, {
+        count: Number(count),
+        difficulty,
+      });
       toast.success('Flashcards generated successfully!');
       setIsGenerateOpen(false);
       await fetchSets();
@@ -122,8 +126,13 @@ const FlashcardTab = ({ documentId }) => {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs text-slate-600 mb-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-3">
                   <span className="font-medium">{total} cards</span>
+                  {set.chapterTitle && (
+                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium truncate max-w-[180px]">
+                      Ch. {(set.chapterIndex ?? 0) + 1}: {set.chapterTitle}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 text-emerald-600">
                     <CheckCircle2 className="w-3.5 h-3.5" /> {reviewed} reviewed
                   </span>
@@ -167,6 +176,27 @@ const FlashcardTab = ({ documentId }) => {
               onChange={(e) => setCount(e.target.value)}
               className="w-full h-11 px-4 border-2 border-slate-200 rounded-xl bg-slate-50/50 text-slate-900 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
             />
+          </div>
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
+              Difficulty
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {['mixed', 'easy', 'medium', 'hard'].map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setDifficulty(level)}
+                  className={`py-2 text-xs font-semibold rounded-xl border capitalize transition-all ${
+                    difficulty === level
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex justify-end gap-3">
             <button

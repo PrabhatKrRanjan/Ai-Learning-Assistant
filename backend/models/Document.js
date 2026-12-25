@@ -35,6 +35,46 @@ const documentSchema = new mongoose.Schema({
         type: String,
         default: '',
     },
+    numPages: {
+        type: Number,
+        default: 0,
+    },
+    outlineStatus: {
+        type: String,
+        enum: ['none', 'generating', 'ready', 'failed'],
+        default: 'none',
+    },
+    chapters: [{
+        chapterIndex: {
+            type: Number,
+            required: true,
+            min: 0,
+        },
+        title: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        startPage: {
+            type: Number,
+            required: true,
+            min: 1,
+        },
+        endPage: {
+            type: Number,
+            required: true,
+            min: 1,
+        },
+        summaryHint: {
+            type: String,
+            default: '',
+            trim: true,
+        },
+        keyTopics: {
+            type: [String],
+            default: [],
+        },
+    }],
     chunks: [{
         content: {
             type: String,

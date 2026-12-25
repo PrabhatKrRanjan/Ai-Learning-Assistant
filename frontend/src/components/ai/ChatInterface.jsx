@@ -47,6 +47,7 @@ const ChatInterface = ({ documentId }) => {
         content: res.data?.answer || 'No response generated.',
         timestamp: new Date().toISOString(),
         relevantChunks: res.data?.relevantChunks || [],
+        relevantPages: res.data?.relevantPages || [],
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (error) {
@@ -94,7 +95,24 @@ const ChatInterface = ({ documentId }) => {
                   {isUser ? (
                     <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                   ) : (
-                    <MarkdownRenderer content={msg.content} />
+                    <>
+                      <MarkdownRenderer content={msg.content} />
+                      {msg.relevantPages?.length > 0 && (
+                        <div className="mt-2.5 pt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                            Sources:
+                          </span>
+                          {msg.relevantPages.map((page) => (
+                            <span
+                              key={page}
+                              className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            >
+                              Page {page}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
                 {isUser && (
