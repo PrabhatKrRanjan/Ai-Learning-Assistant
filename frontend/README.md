@@ -48,11 +48,11 @@ All route pages are lazy-loaded via `React.lazy` and `Suspense` in `src/App.jsx`
 
 ## Folder Summary
 
-- `src/components/ai/` — Document workspace tabs (chat, AI actions, flashcards, quizzes)
+- `src/components/ai/` — Document workspace tabs (two-pass study notes, lazy Mermaid renderer, chat with page citations, AI actions, flashcards, quizzes)
 - `src/components/auth/` — Route protection (`ProtectedRoute`)
-- `src/components/common/` — Shared UI primitives (`Modal`, `EmptyState`, `PageHeader`, `MarkdownRenderer`, `Spinner`)
+- `src/components/common/` — Shared UI primitives (`Modal` via `createPortal`, `ExportMenu`, `EmptyState`, `PageHeader`, `MarkdownRenderer`, `Spinner`)
 - `src/components/layout/` — App shell (`AppLayout`, `Header`, `Sidebar`)
 - `src/context/` — Auth state (`AuthContext`)
 - `src/pages/` — Route-level views grouped by feature
 - `src/services/` — Thin domain API modules wrapping `axiosInstance`
-- `src/utils/` — Centralized `apiPaths.js` and configured `axiosInstance.js` (150s timeout for cold starts)
+- `src/utils/` — Centralized `apiPaths.js`, configured `axiosInstance.js` (150s timeout for cold starts), `mermaidHelper.js`, `exportStudyNotes.js` (Markdown, offline HTML booklet, iframe PDF print bridge), and `passwordValidation.js`

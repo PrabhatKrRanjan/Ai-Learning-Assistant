@@ -1,6 +1,6 @@
 # AI Learning Assistant
 
-A full-stack MERN application that turns uploaded PDF study material into interactive learning tools using Google Gemini. Users can upload PDFs, read extracted text alongside the original document, ask context-aware questions in chat, generate structured summaries, explain specific concepts, study flashcards with progress tracking, and take auto-graded multiple-choice quizzes.
+A full-stack MERN application that turns uploaded PDF books and notes into structured, interactive learning tools using Google Gemini. Users can upload PDFs, generate **chapter-wise study notes with rich Mermaid diagrams**, export complete study booklets (PDF/Print, offline HTML with embedded SVGs, or Markdown), chat with page-level citations, create summaries, explain concepts, study flashcards, and take auto-graded chapter-scoped quizzes.
 
 **Live Application:** https://ai-learning-assistant.pages.dev  
 **API Base URL:** https://ai-learning-assistant-ozk1.onrender.com
@@ -19,6 +19,7 @@ A full-stack MERN application that turns uploaded PDF study material into intera
 - [Local Development](#local-development)
 - [Deployment](#deployment)
 - [Security and Performance](#security-and-performance)
+- [Engineering Trade-offs and Roadmap](#engineering-trade-offs-and-roadmap)
 - [Author](#author)
 
 ---
@@ -33,22 +34,36 @@ The application is structured as an npm workspace monorepo with a React (Vite) f
 
 ### Authentication and Account Management
 - User registration and login with JWT authentication and `bcrypt` password hashing.
+- Branded HTML + plain-text **welcome email** sent on signup via Nodemailer (non-fatal if SMTP is temporarily unavailable).
+- **Strong password policy** (8+ characters, letter, number, and special character) enforced consistently across registration, password reset, and authenticated password changes with a live client-side checklist (existing logins remain unaffected).
 - Protected client routes with automatic session persistence and 401 expiry handling.
 - Profile management (update username/email) and authenticated password change.
 - Forgot / reset password flow using SHA-256 hashed, time-limited tokens (15-minute expiry) delivered via Nodemailer (Gmail SMTP). Reset links resolve dynamically from the request origin and production allowlist.
 
 ### Document Management
 - PDF upload (up to 10 MB) validated by Multer and stored persistently in Cloudinary.
-- Asynchronous background text extraction (`pdf-parse`) and overlapping word-based chunking (500 words per chunk, 50-word overlap) with automatic status polling (`processing` -> `ready` / `failed`).
+- Asynchronous background per-page text extraction (`pdf-parse` v2.4.5 `pages[]`) and page-tagged overlapping word-based chunking (500 words per chunk, 50-word overlap) with automatic status polling (`processing` -> `ready` / `failed`).
 - Side-by-side PDF viewer and extracted text view on the document workspace page.
-- Cascade deletion that removes the document from MongoDB, deletes the PDF from Cloudinary, and cleans up associated flashcards, quizzes, and chat history.
+- Cascade deletion that removes the document from MongoDB, deletes the PDF from Cloudinary, and cleans up associated study notes, flashcards, quizzes, and chat history.
 
 ### AI Study Tools (Google Gemini `gemini-2.5-flash`)
-- **Document Chat**: Context-aware Q&A backed by keyword-scored chunk retrieval (top 3 relevant chunks) with persisted conversation history and Markdown/syntax-highlighted rendering.
+- **Two-Pass Chapter-Wise Study Notes**:
+  - **Pass 1 (Outline)**: Detects logical chapters and exact page ranges across the document via strict `responseSchema` JSON and deterministic range normalization (`normalizeChapters()` ensures contiguous, non-overlapping coverage from page 1 to `numPages`).
+  - **Pass 2 (Chapter Notes)**: Generates `Detailed Notes` or `Quick Revision` guides containing overview, Markdown notes, key concepts with examples, formulas/code snippets, mnemonics, exam/interview tips, and quick-recap checklists — cached in MongoDB with a unique compound index (`{ userId, documentId, chapterIndex, depth }`) so quota is never spent twice.
+  - **Batch & Single-Chapter Control**: Generate one chapter at a time or trigger `Generate All (N)` with a confirmation modal, stop control, and automatic pause on rate limits (`429`) or consecutive service errors (`502`/`503`).
+- **Rich Self-Healing Mermaid Diagrams**:
+  - Generates 0–2 detailed diagrams per chapter (`flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `classDiagram`, `erDiagram`, `mindmap`) with `subgraph` groupings, labeled transition arrows, decision diamonds, parenthetical node details, and a numbered **How to read this diagram** walkthrough — or cleanly skips diagrams when a chapter is pure prose.
+  - Quote-free JSON generation + server-side completeness validator (`isMermaidComplete()`) + plain-text repair fallback (`repairDiagramPlainText()`) prevent JSON string-escaping truncation.
+  - Client-side `sanitizeMermaidCode()` auto-quotes labels safely (preserving cylinders/subroutines/parallelograms) and deduplicates repeated subgraph edges; `normalizeWalkthrough()` strips accidental double numbering; interactive **Expand / Zoom** modal renders via `createPortal`.
+- **Unified Export Menu**: Minimal `Export` (chapter) and `Export Book (N)` (cached chapters) dropdowns offering:
+  - **Save as PDF / Print** through an isolated hidden `<iframe>` print bridge (eliminates `h-screen`/`overflow-hidden` layout clipping and popup blockers).
+  - **Offline Booklet (`.html`)** with embedded rendered SVG diagrams and walkthrough steps.
+  - **Markdown (`.md`)** compatible with Notion, Obsidian, and GitHub.
+- **Document Chat**: Context-aware Q&A backed by keyword-scored chunk retrieval (top 3 relevant chunks) with persisted conversation history, `Page X` source citation pills, and Markdown/syntax-highlighted rendering.
 - **Document Summary**: Structured summary highlighting key ideas and takeaways.
 - **Concept Explainer**: Plain-language explanations with examples for any topic inside the document.
-- **Flashcard Generation**: Uses Gemini structured JSON output (`responseSchema`) to generate questions, answers, and difficulty levels (`easy`, `medium`, `hard`).
-- **Quiz Generation**: Uses Gemini structured JSON output (`responseSchema`) to produce 4-option multiple-choice questions with explanations and difficulty ratings.
+- **Flashcard Generation**: Uses Gemini structured JSON output (`responseSchema`) with optional chapter scoping and difficulty filtering (`easy`, `medium`, `hard`, `mixed`).
+- **Quiz Generation**: Uses Gemini structured JSON output (`responseSchema`) with optional chapter scoping and difficulty filtering to produce 4-option MCQs with explanations.
 
 ### Study Workflows and Analytics
 - **Flashcards**: Browse all sets across documents, study with an interactive flip-card viewer, star favorites, and track review counts.
@@ -84,7 +99,7 @@ flowchart LR
 - Tailwind CSS v4 (`Urbanist` typography)
 - Axios (interceptors for JWT attachment and 401 handling)
 - `lucide-react`, `react-hot-toast`, `moment`
-- `react-markdown`, `remark-gfm`, `react-syntax-highlighter`
+- `react-markdown`, `remark-gfm`, `react-syntax-highlighter`, `mermaid` (lazy-loaded)
 
 ### Backend
 - Node.js (ESM), Express 5
@@ -127,6 +142,7 @@ Ai-Learning-Assistant/
 │   │   ├── Document.js
 │   │   ├── Flashcard.js
 │   │   ├── Quiz.js
+│   │   ├── StudyNote.js               # Cached chapter notes & Mermaid diagrams
 │   │   └── User.js
 │   ├── routes/
 │   │   ├── aiRoutes.js
@@ -136,11 +152,11 @@ Ai-Learning-Assistant/
 │   │   ├── progressRoutes.js
 │   │   └── quizRoutes.js
 │   └── utils/
-│       ├── geminiService.js           # Gemini prompts and JSON schema responses
+│       ├── geminiService.js           # Two-pass schemas, retry, Mermaid validation/repair
 │       ├── getFrontendUrl.js          # Dynamic environment-aware origin resolver
-│       ├── pdfParser.js               # PDF text extraction wrapper
+│       ├── pdfParser.js               # Per-page PDF extraction wrapper (pdf-parse v2)
 │       ├── sendEmail.js               # Nodemailer transport (dev console fallback)
-│       └── textChunker.js             # Chunking and keyword-based retrieval
+│       └── textChunker.js             # Page-aware chunking and keyword retrieval
 └── frontend/
     ├── README.md                      # Frontend-specific reference
     ├── .env.example                   # Required frontend env template
@@ -150,21 +166,24 @@ Ai-Learning-Assistant/
     └── src/
         ├── App.jsx                    # Route table with React.lazy + Suspense
         ├── main.jsx                   # Root render, AuthProvider, Toaster
-        ├── index.css                  # Tailwind v4 theme and font config
+        ├── index.css                  # Tailwind v4 theme, fonts, and @media print resets
         ├── context/
         │   └── AuthContext.jsx        # Auth state persisted in localStorage
         ├── components/
         │   ├── ai/
         │   │   ├── AIActions.jsx      # Summary and concept explanation UI
-        │   │   ├── ChatInterface.jsx  # Document Q&A chat UI
-        │   │   ├── FlashcardTab.jsx   # Document flashcard sets tab
-        │   │   └── QuizTab.jsx        # Document quizzes tab
+        │   │   ├── ChatInterface.jsx  # Document Q&A chat UI with Page X pills
+        │   │   ├── FlashcardTab.jsx   # Document flashcard sets tab (chapter + difficulty)
+        │   │   ├── MermaidDiagram.jsx # Lazy Mermaid renderer, walkthrough, zoom modal
+        │   │   ├── QuizTab.jsx        # Document quizzes tab (chapter + difficulty)
+        │   │   └── StudyNotesTab.jsx  # Two-pass chapter notes reader & batch generator
         │   ├── auth/
         │   │   └── ProtectedRoute.jsx
         │   ├── common/
         │   │   ├── EmptyState.jsx
+        │   │   ├── ExportMenu.jsx     # Unified PDF / HTML / Markdown export dropdown
         │   │   ├── MarkdownRenderer.jsx
-        │   │   ├── Modal.jsx
+        │   │   ├── Modal.jsx          # Portal-based accessible modal (document.body)
         │   │   ├── PageHeader.jsx
         │   │   └── Spinner.jsx
         │   └── layout/
@@ -201,7 +220,10 @@ Ai-Learning-Assistant/
         │   └── quizService.js
         └── utils/
             ├── apiPaths.js            # Centralized endpoint definitions
-            └── axiosInstance.js       # Base client, interceptors, 2.5m timeout
+            ├── axiosInstance.js       # Base client, interceptors, 2.5m timeout
+            ├── exportStudyNotes.js    # Markdown, offline HTML booklet, iframe PDF print
+            ├── mermaidHelper.js       # Shared lazy Mermaid config, sanitizer, walkthrough cleanup
+            └── passwordValidation.js  # Shared strong-password rules and checklist helper
 ```
 
 ---
@@ -232,10 +254,14 @@ All endpoints except public auth routes require `Authorization: Bearer <token>`.
 ### AI (`/api/ai`)
 | Method | Endpoint | Access | Rate Limited | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/generate-flashcards` | Private | Yes | Generate flashcards from document (`documentId`, `count`) |
-| `POST` | `/generate-quiz` | Private | Yes | Generate MCQ quiz (`documentId`, `numQuestions`, `title`) |
+| `POST` | `/generate-outline` | Private | Yes | Pass 1: Detect chapters and page ranges (`documentId`, `force`) |
+| `POST` | `/generate-chapter-note` | Private | Yes | Pass 2: Generate or fetch cached chapter notes + diagrams (`documentId`, `chapterIndex`, `depth`, `force`) |
+| `GET` | `/study-notes/:documentId` | Private | No | Retrieve chapter outline and all cached study notes for a document |
+| `DELETE` | `/study-notes/:noteId` | Private | No | Delete a cached chapter study note |
+| `POST` | `/generate-flashcards` | Private | Yes | Generate flashcards (`documentId`, `count`, optional `chapterIndex`, `difficulty`) |
+| `POST` | `/generate-quiz` | Private | Yes | Generate MCQ quiz (`documentId`, `numQuestions`, `title`, optional `chapterIndex`, `difficulty`) |
 | `POST` | `/generate-summary` | Private | Yes | Generate structured summary (`documentId`) |
-| `POST` | `/chat` | Private | Yes | Ask a context-aware question (`documentId`, `question`) |
+| `POST` | `/chat` | Private | Yes | Ask a context-aware question (`documentId`, `question`); returns `relevantPages` |
 | `POST` | `/explain-concept` | Private | Yes | Explain a topic from document (`documentId`, `concept`) |
 | `GET` | `/chat-history/:documentId` | Private | No | Retrieve persisted chat history for a document |
 
@@ -360,9 +386,21 @@ npm run dev:client
 
 - **Rate Limiting**: `express-rate-limit` enforces 30 AI requests / 15 min per user on Gemini endpoints and 20 requests / 15 min per IP on public auth routes.
 - **CORS Allowlist**: Production restricts origins strictly to the comma-separated `FRONTEND_URL` list; development permits any local origin.
-- **Password & Token Safety**: Passwords use `bcrypt` hashing; reset tokens are generated with `crypto.randomBytes(32)` and stored as SHA-256 hashes with a 15-minute expiration.
-- **Route-Level Code Splitting**: All 13 frontend pages are loaded via `React.lazy` and `Suspense`, keeping the initial JavaScript bundle at ~259 KB (~84 KB gzipped) while loading Markdown/syntax-highlighting libraries only on `DocumentDetailPage`.
+- **Password & Token Safety**: Passwords use `bcrypt` hashing and enforce 8+ chars with a letter, digit, and special character on registration/reset/change; reset tokens are generated with `crypto.randomBytes(32)` and stored as SHA-256 hashes with a 15-minute expiration.
+- **XSS Hardening**: Mermaid renders with `securityLevel: 'strict'`, HTML emails and exported offline booklets escape all user/LLM text, and Markdown disables raw HTML injection.
+- **Route-Level & Library Code Splitting**: All 13 frontend pages are loaded via `React.lazy` and `Suspense`, keeping the initial JavaScript bundle at ~260 KB (~84 KB gzipped) while isolating `mermaid` and Markdown/syntax-highlighting chunks cleanly to `DocumentDetailPage`.
 - **Cold-Start Resilience**: Axios client timeout is configured to 150 seconds to handle free-tier Render wake-up delays cleanly.
+
+---
+
+## Engineering Trade-offs and Roadmap
+
+Current architectural decisions intentionally balance zero-cost hosting with clean maintainability:
+
+- **Keyword Chunk Retrieval vs. Vector RAG**: Chat scores page-tagged chunks in MongoDB with zero embedding cost or external vector DB latency. A future multi-document workspace can swap in embeddings (e.g., Atlas Vector Search or `pgvector`).
+- **Synchronous AI Calls vs. Background Queues**: Study-note generation runs inline inside HTTP requests with caching and 1-time transient `503` retries. Scaling to 300+ page books can move outline and chapter jobs to a queue (e.g., BullMQ / Inngest) with polling or SSE progress.
+- **In-Memory Rate Limiting**: `express-rate-limit` runs in-memory on a single Render instance; multi-instance deployments should swap to a Redis store.
+- **Future Enhancements**: Automated unit/integration tests (`normalizeChapters`, `isMermaidComplete`, `sanitizeMermaidCode`, auth & quiz grading) with GitHub Actions CI, spaced-repetition scheduling (SM-2) for flashcards, and gradual TypeScript migration.
 
 ---
 
