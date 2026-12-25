@@ -59,7 +59,8 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
   const [generatingOutline, setGeneratingOutline] = useState(false);
   const [generatingChapter, setGeneratingChapter] = useState(null);
   const [batchProgress, setBatchProgress] = useState(null); // { current, total, title }
-  const [exporting, setExporting] = useState(false);
+  const [confirmBatchOpen, setConfirmBatchOpen] = useState(false);
+  const [exportingTarget, setExportingTarget] = useState(null); // 'book' | 'chapter' | null
 
   // Chapter-scoped practice modal state
   const [practiceModal, setPracticeModal] = useState(null); // { type: 'quiz' | 'flashcards' }
@@ -117,6 +118,11 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
     [outlineData.chapters, noteMap, depth]
   );
 
+  const pendingChaptersForDepth = useMemo(
+    () => outlineData.chapters.filter((ch) => !noteMap.has(`${ch.chapterIndex}:${depth}`)),
+    [outlineData.chapters, noteMap, depth]
+  );
+
   const upsertNoteLocally = (newNote) => {
     setOutlineData((prev) => {
       const filtered = prev.notes.filter(
@@ -171,35 +177,54 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
     }
   };
 
-  const handleGenerateAll = async () => {
-    const pending = outlineData.chapters.filter(
-      (ch) => !noteMap.has(`${ch.chapterIndex}:${depth}`)
-    );
+  const runGenerateAll = async () => {
+    const pending = [...pendingChaptersForDepth];
     if (pending.length === 0) {
       toast.success('All chapters already have cached notes for this depth!');
       return;
     }
 
     stopBatchRef.current = false;
+    let consecutiveFailures = 0;
     for (let i = 0; i < pending.length; i++) {
       if (stopBatchRef.current) {
         toast('Stopped generating remaining chapters.');
         break;
       }
       const ch = pending[i];
-      setSelectedChapter(ch.chapterIndex);
       setBatchProgress({ current: i + 1, total: pending.length, title: ch.title });
 
       const result = await handleGenerateChapter(ch.chapterIndex, false);
-      if (!result.ok && result.rateLimited) {
-        toast.error('Paused due to API rate limit. Try again in a minute.');
-        break;
+      if (!result.ok) {
+        if (result.rateLimited) {
+          toast.error('Paused due to API rate limit. Try again in a minute.');
+          break;
+        }
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 2) {
+          toast.error('Paused batch generation after consecutive AI service errors.');
+          break;
+        }
+      } else {
+        consecutiveFailures = 0;
       }
       if (i < pending.length - 1 && !stopBatchRef.current) {
         await new Promise((r) => setTimeout(r, 1500));
       }
     }
     setBatchProgress(null);
+  };
+
+  const handleGenerateAllClick = () => {
+    if (pendingChaptersForDepth.length === 0) {
+      toast.success('All chapters already have cached notes for this depth!');
+      return;
+    }
+    if (pendingChaptersForDepth.length === 1) {
+      runGenerateAll();
+      return;
+    }
+    setConfirmBatchOpen(true);
   };
 
   const handleExport = async (format, allCached = false) => {
@@ -223,7 +248,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
       return;
     }
 
-    setExporting(true);
+    setExportingTarget(allCached ? 'book' : 'chapter');
     try {
       if (format === 'pdf') {
         await printNotesAsPdf(documentTitle, items, depthLabel);
@@ -238,7 +263,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
     } catch {
       toast.error('Failed to export study notes.');
     } finally {
-      setExporting(false);
+      setExportingTarget(null);
     }
   };
 
@@ -323,9 +348,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
       <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white/80 backdrop-blur-xl border border-slate-200/60 rounded-2xl p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-semibold text-slate-600">
-            {outlineData.chapters.length} chapters • {outlineData.numPages} page
-            {outlineData.numPages === 1 ? '' : 's'} • {allCachedNotesForDepth.length}/
-            {outlineData.chapters.length} generated
+            {`${outlineData.chapters.length} chapter${outlineData.chapters.length === 1 ? '' : 's'} • ${outlineData.numPages} page${outlineData.numPages === 1 ? '' : 's'} • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} generated`}
           </span>
 
           {/* Depth Switcher */}
@@ -365,22 +388,21 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
           ) : (
             <button
               type="button"
-              onClick={handleGenerateAll}
-              disabled={
-                generatingChapter !== null ||
-                allCachedNotesForDepth.length === outlineData.chapters.length
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl shadow-md shadow-emerald-500/20 disabled:opacity-50"
+              onClick={handleGenerateAllClick}
+              disabled={generatingChapter !== null || pendingChaptersForDepth.length === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Play className="w-3.5 h-3.5" />
-              Generate All
+              {pendingChaptersForDepth.length > 0
+                ? `Generate All (${pendingChaptersForDepth.length})`
+                : 'All Generated'}
             </button>
           )}
 
           {allCachedNotesForDepth.length > 0 && (
             <ExportMenu
               label={`Export Book (${allCachedNotesForDepth.length})`}
-              loading={exporting}
+              loading={exportingTarget === 'book'}
               onSelect={(format) => handleExport(format, true)}
             />
           )}
@@ -475,8 +497,8 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
                     <button
                       type="button"
                       onClick={() => handleGenerateChapter(activeChapter.chapterIndex, true)}
-                      disabled={generatingChapter === activeChapter.chapterIndex}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition-colors"
+                      disabled={generatingChapter !== null}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Regenerate this chapter"
                     >
                       <RefreshCw
@@ -489,7 +511,7 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
                     <ExportMenu
                       label="Export"
                       variant="primary"
-                      loading={exporting}
+                      loading={exportingTarget === 'chapter'}
                       onSelect={(format) => handleExport(format, false)}
                     />
                   </div>
@@ -728,11 +750,12 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
                   </p>
                   <button
                     type="button"
+                    disabled={generatingChapter !== null}
                     onClick={() => handleGenerateChapter(activeChapter.chapterIndex, false)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Sparkles className="w-4 h-4" />
-                    Generate Chapter Notes
+                    {generatingChapter !== null ? 'Generating another chapter...' : 'Generate Chapter Notes'}
                   </button>
                 </div>
               )}
@@ -740,6 +763,44 @@ const StudyNotesTab = ({ documentId, documentTitle, onSwitchTab }) => {
           ) : null}
         </section>
       </div>
+
+      {/* Confirm Batch Generation Modal */}
+      <Modal
+        isOpen={confirmBatchOpen}
+        onClose={() => setConfirmBatchOpen(false)}
+        title={`Generate ${pendingChaptersForDepth.length} Pending Chapters?`}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 leading-relaxed">
+            This will sequentially generate{' '}
+            <span className="font-semibold text-slate-900">
+              {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
+            </span>{' '}
+            notes for all <span className="font-semibold text-slate-900">{pendingChaptersForDepth.length}</span> remaining chapters using Gemini API quota. You can stop anytime using the Stop button.
+          </p>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setConfirmBatchOpen(false)}
+              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmBatchOpen(false);
+                runGenerateAll();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-linear-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold rounded-xl shadow-md shadow-emerald-500/20"
+            >
+              <Play className="w-3.5 h-3.5" />
+              Start Batch ({pendingChaptersForDepth.length})
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Chapter Quiz / Flashcards Modal */}
       <Modal

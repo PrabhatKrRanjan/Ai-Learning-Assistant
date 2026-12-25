@@ -206,7 +206,7 @@ export const generateChapterNote = async (req, res, next) => {
                 generatedAt: new Date(),
             },
             {
-                new: true,
+                returnDocument: 'after',
                 upsert: true,
                 runValidators: true,
                 setDefaultsOnInsert: true,

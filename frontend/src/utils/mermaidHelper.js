@@ -27,7 +27,10 @@ export const loadMermaid = async () => {
           curve: 'basis',
           nodeSpacing: 45,
           rankSpacing: 55,
-          padding: 14,
+          padding: 18,
+          diagramPadding: 14,
+          wrappingWidth: 220,
+          subGraphTitleMargin: { top: 8, bottom: 10 },
           htmlLabels: false,
         },
       });
