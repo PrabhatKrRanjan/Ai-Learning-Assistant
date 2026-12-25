@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import authService from '../../services/authService';
+import {
+  getPasswordChecks,
+  isStrongPassword,
+  STRONG_PASSWORD_MESSAGE,
+} from '../../utils/passwordValidation';
 import Spinner from '../../components/common/Spinner';
 import PageHeader from '../../components/common/PageHeader';
 import toast from 'react-hot-toast';
-import { User, Mail, Lock, Save, ShieldCheck, Loader2 } from 'lucide-react';
+import { User, Mail, Lock, Save, ShieldCheck, Loader2, CheckCircle2, Circle } from 'lucide-react';
 
 const ProfilePage = () => {
   const { updateUser } = useAuth();
@@ -61,8 +66,8 @@ const ProfilePage = () => {
       toast.error('Please fill in all password fields.');
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error('New password must be at least 6 characters.');
+    if (!isStrongPassword(newPassword)) {
+      toast.error(STRONG_PASSWORD_MESSAGE);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -194,10 +199,27 @@ const ProfilePage = () => {
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="8+ chars, letter, number & symbol"
                     className="w-full h-11 pl-10 pr-4 border-2 border-slate-200 rounded-xl bg-slate-50/50 text-slate-900 text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
                   />
                 </div>
+                <ul className="pt-1 space-y-1">
+                  {getPasswordChecks(newPassword).map((rule) => (
+                    <li
+                      key={rule.label}
+                      className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                        rule.passed ? 'text-emerald-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {rule.passed ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{rule.label}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               <div className="space-y-2">

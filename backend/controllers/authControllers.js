@@ -13,7 +13,14 @@ const generateToken = (id) => {
     });
 };
 
-// @desc    Registe new User
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+// @desc    Register new User
 // @route   POST /api/auth/register
 // @access  Public
 export const register = async (req, res, next) => {
@@ -41,6 +48,34 @@ export const register = async (req, res, next) => {
 
         // Create user
         const user = await User.create({ username, email, password});
+
+        // Send welcome email (non-fatal so temporary SMTP issues don't block signup)
+        const frontendUrl = getFrontendUrl(req);
+        const loginUrl = frontendUrl ? `${frontendUrl}/login` : '';
+        try {
+            await sendEmail({
+                to: user.email,
+                subject: 'Welcome to AI Learning Assistant!',
+                text: `Hi ${user.username},\n\nWelcome to AI Learning Assistant! Your account has been created successfully.\n${loginUrl ? `\nSign in to get started: ${loginUrl}\n` : ''}\nUpload any PDF to generate chapter-wise study notes, diagrams, flashcards, quizzes, and chat with your documents.\n\nHappy learning!\nAI Learning Assistant`,
+                html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
+                        <h2 style="color: #0f172a; margin-top: 0;">Welcome to AI Learning Assistant, ${escapeHtml(user.username)}!</h2>
+                        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+                            Your account has been created successfully. You can now upload PDFs to generate chapter-wise study notes, visual diagrams, flashcards, quizzes, and chat with your study material.
+                        </p>
+                        ${loginUrl ? `
+                        <a href="${loginUrl}" style="display: inline-block; margin: 16px 0; padding: 12px 24px; background: linear-gradient(to right, #10b981, #14b8a6); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 10px;">
+                            Sign in to get started
+                        </a>` : ''}
+                        <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
+                            If you did not create this account, please ignore this email.
+                        </p>
+                    </div>
+                `,
+            });
+        } catch (emailErr) {
+            console.error('Welcome email send error:', emailErr.message);
+        }
 
         //Generate Token
         const token = generateToken(user._id)
@@ -195,6 +230,15 @@ export const updateProfile = async (req, res, next) => {
 // @access  Private
 export const changePassword = async (req, res, next) => {
     try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                error: errors.array()[0].msg,
+                statusCode: 400,
+            });
+        }
+
         const { currentPassword, newPassword } = req.body;
 
         // Check if req have password

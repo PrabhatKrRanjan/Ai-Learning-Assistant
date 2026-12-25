@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import authService from '../../services/authService';
-import { BrainCircuit, User, Mail, Lock, ArrowRight } from 'lucide-react';
+import {
+  getPasswordChecks,
+  isStrongPassword,
+  STRONG_PASSWORD_MESSAGE,
+} from '../../utils/passwordValidation';
+import { BrainCircuit, User, Mail, Lock, ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const RegisterPage = () => {
@@ -18,9 +23,9 @@ const RegisterPage = () => {
     e.preventDefault();
     setError('');
 
-    // Password validation
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long");
+    // Strong password validation
+    if (!isStrongPassword(password)) {
+      setError(STRONG_PASSWORD_MESSAGE);
       return;
     }
 
@@ -114,9 +119,26 @@ const RegisterPage = () => {
                   onFocus={() => setFocusField('password')}
                   onBlur={() => setFocusField(null)}
                   className="w-full h-12 pl-12 pr-4 border-2 border-slate-200 rounded-xl bg-slate-50/50 text-slate-900 placeholder-slate-400 text-sm font-medium transition-all duration-200 focus:outline-none focus:border-emerald-500 focus:bg-white focus:shadow-lg focus:shadow-emerald-500/10"
-                  placeholder="Enter your password"
+                  placeholder="Enter a strong password"
                 />
               </div>
+              <ul className="pt-1.5 space-y-1">
+                {getPasswordChecks(password).map((rule) => (
+                  <li
+                    key={rule.label}
+                    className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                      rule.passed ? 'text-emerald-600' : 'text-slate-400'
+                    }`}
+                  >
+                    {rule.passed ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* Error Message */}

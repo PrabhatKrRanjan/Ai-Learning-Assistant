@@ -7,6 +7,11 @@ const router = express.Router();
 
 // Validattion middleware
 
+// Shared password policy: min 8 chars, at least 1 letter, 1 digit, and 1 special character
+const STRONG_PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/;
+const STRONG_PASSWORD_MESSAGE =
+    'Password must be at least 8 characters and include a letter, a number, and a special character';
+
 const registerValidation = [
     body('username')
         .trim()
@@ -17,8 +22,8 @@ const registerValidation = [
         .normalizeEmail()
         .withMessage('Please provide a valid email'),
     body('password')
-        .isLength({ min: 6})
-        .withMessage('Password must be at 6 least characters')
+        .matches(STRONG_PASSWORD_REGEX)
+        .withMessage(STRONG_PASSWORD_MESSAGE),
 ];
 
 const loginValidation = [
@@ -40,8 +45,17 @@ const forgotPasswordValidation = [
 
 const resetPasswordValidation = [
     body('password')
-        .isLength({ min: 6 })
-        .withMessage('Password must be at least 6 characters'),
+        .matches(STRONG_PASSWORD_REGEX)
+        .withMessage(STRONG_PASSWORD_MESSAGE),
+];
+
+const changePasswordValidation = [
+    body('currentPassword')
+        .notEmpty()
+        .withMessage('Current password is required'),
+    body('newPassword')
+        .matches(STRONG_PASSWORD_REGEX)
+        .withMessage(STRONG_PASSWORD_MESSAGE),
 ];
 
 // Public Routes (rate-limited)
@@ -53,6 +67,6 @@ router.post('/reset-password/:token', authLimiter, resetPasswordValidation, rese
 // Protected Routes
 router.get('/profile', protect, getProfile);
 router.put('/profile', protect, updateProfile);
-router.post('/change-password', protect, changePassword);
+router.post('/change-password', protect, changePasswordValidation, changePassword);
 
 export default router
