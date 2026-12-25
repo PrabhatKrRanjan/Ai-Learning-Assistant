@@ -5,6 +5,7 @@ import ChatHistory from '../models/ChatHistory.js';
 import StudyNote from '../models/StudyNote.js';
 import cloudinary, { isCloudinaryConfigured } from '../config/cloudinary.js';
 import { extractTextFromPDF } from '../utils/pdfParser.js';
+import { extractTextFromImages, generateTopicStudyPack } from '../utils/geminiService.js';
 import { chunkPages, chunkText } from '../utils/textChunker.js';
 import fs from 'fs/promises';
 import path from 'path';
@@ -58,6 +59,7 @@ export const uploadDocument = async (req, res, next) => {
         // Create document record with Cloudinary URL
         const document = await Document.create({
             userId: req.user._id,
+            sourceType: 'pdf',
             title,
             fileName: req.file.originalname,
             filePath: uploadResult.secure_url,
@@ -121,6 +123,214 @@ const processPDF = async (documentId, filePath) => {
     }
 };
 
+// @desc    Upload 1-10 note photos and extract text via Gemini Vision OCR
+// @route   POST /api/documents/upload-images
+// @access  Private
+export const uploadImages = async (req, res, next) => {
+    const files = Array.isArray(req.files) ? req.files : [];
+    const uploadedCloudinary = [];
+
+    const cleanupLocalFiles = async () => {
+        await Promise.allSettled(files.map((f) => fs.unlink(f.path)));
+    };
+
+    try {
+        if (files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please upload at least one image (JPEG, PNG, or WEBP)',
+                statusCode: 400,
+            });
+        }
+
+        const title = String(req.body?.title || '').trim();
+        if (!title) {
+            await cleanupLocalFiles();
+            return res.status(400).json({
+                success: false,
+                error: 'Please provide a title for your notes',
+                statusCode: 400,
+            });
+        }
+
+        if (!isCloudinaryConfigured()) {
+            await cleanupLocalFiles();
+            return res.status(500).json({
+                success: false,
+                error: 'Cloudinary is not configured. Please set Cloudinary environment variables.',
+                statusCode: 500,
+            });
+        }
+
+        // Upload images sequentially in user-chosen order so rollback stays exact on partial failure
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const uploadResult = await cloudinary.uploader.upload(file.path, {
+                folder: 'ai-learning-assistant/note-images',
+                resource_type: 'image',
+                access_mode: 'public',
+            });
+            uploadedCloudinary.push({
+                url: uploadResult.secure_url,
+                publicId: uploadResult.public_id,
+                resourceType: uploadResult.resource_type || 'image',
+                originalName: file.originalname,
+                fileSize: file.size,
+                order: i,
+            });
+        }
+
+        const totalSize = files.reduce((sum, f) => sum + (f.size || 0), 0);
+
+        const document = await Document.create({
+            userId: req.user._id,
+            sourceType: 'images',
+            title,
+            fileName: `${files.length} photo${files.length === 1 ? '' : 's'}`,
+            filePath: uploadedCloudinary[0].url,
+            cloudinaryPublicId: null,
+            cloudinaryResourceType: 'image',
+            fileSize: totalSize,
+            sourceImages: uploadedCloudinary,
+            numPages: files.length,
+            status: 'processing',
+        });
+
+        // Process Vision OCR in background, then delete temp files
+        processImages(
+            document._id,
+            files.map((f, idx) => ({ path: f.path, mimeType: f.mimetype, order: idx }))
+        ).catch((err) => {
+            console.error('Image OCR processing error', err);
+        });
+
+        res.status(201).json({
+            success: true,
+            data: document,
+            message: 'Photos uploaded successfully. Transcribing notes in background...',
+        });
+    } catch (error) {
+        // Roll back any Cloudinary uploads if a later image or DB insert failed
+        if (uploadedCloudinary.length > 0) {
+            await Promise.allSettled(
+                uploadedCloudinary.map((img) =>
+                    cloudinary.uploader.destroy(img.publicId, {
+                        resource_type: img.resourceType || 'image',
+                    })
+                )
+            );
+        }
+        await cleanupLocalFiles();
+        next(error);
+    }
+};
+
+// Background OCR worker for note photos
+const processImages = async (documentId, imageFiles) => {
+    try {
+        const { text, pages } = await extractTextFromImages(imageFiles);
+
+        if (!text?.trim()) {
+            throw new Error('No readable text could be extracted from the uploaded images');
+        }
+
+        const chunks = chunkPages(pages, 500, 50);
+
+        await Document.findByIdAndUpdate(documentId, {
+            extractedText: text,
+            chunks,
+            numPages: imageFiles.length,
+            status: 'ready',
+        });
+
+        console.log(`Image document ${documentId} processed successfully (${pages.length} photos, ${chunks.length} chunks)`);
+    } catch (error) {
+        console.error(`Error processing image document ${documentId}`, error);
+        await Document.findByIdAndUpdate(documentId, { status: 'failed' }).catch((dbError) => {
+            console.error('Failed to update image document status', dbError);
+        });
+    } finally {
+        await Promise.allSettled(imageFiles.map((f) => fs.unlink(f.path)));
+    }
+};
+
+// @desc    Create a topic-based study pack (no PDF or images required)
+// @route   POST /api/documents/create-topic
+// @access  Private
+export const createTopicStudyPack = async (req, res, next) => {
+    try {
+        const topic = String(req.body?.topic || req.body?.title || '').trim();
+        const rawLevel = String(req.body?.level || 'intermediate').toLowerCase();
+        const level = ['beginner', 'intermediate', 'interview'].includes(rawLevel)
+            ? rawLevel
+            : 'intermediate';
+        const rawCount = Number(req.body?.chapterCount) || 4;
+        const chapterCount = Math.min(6, Math.max(3, Math.round(rawCount)));
+        const focusNotes = String(req.body?.focusNotes || '').trim().slice(0, 400);
+
+        if (topic.length < 2) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please enter a valid topic (at least 2 characters)',
+                statusCode: 400,
+            });
+        }
+
+        const generatedModules = await generateTopicStudyPack(
+            topic,
+            level,
+            chapterCount,
+            focusNotes
+        );
+
+        const chapters = generatedModules.map((mod, idx) => ({
+            chapterIndex: idx,
+            title: mod.title,
+            startPage: idx + 1,
+            endPage: idx + 1,
+            summaryHint: mod.summaryHint,
+            keyTopics: mod.keyTopics,
+        }));
+
+        const pages = generatedModules.map((mod, idx) => ({
+            num: idx + 1,
+            text: `# Module ${idx + 1}: ${mod.title}\n\n${mod.referenceContent}`,
+        }));
+
+        const extractedText = pages.map((p) => p.text).join('\n\n---\n\n');
+        const chunks = chunkPages(pages, 500, 50);
+
+        const levelLabel =
+            level === 'interview'
+                ? 'Interview Prep'
+                : level.charAt(0).toUpperCase() + level.slice(1);
+
+        const document = await Document.create({
+            userId: req.user._id,
+            sourceType: 'topic',
+            title: topic,
+            fileName: `AI Syllabus • ${levelLabel}`,
+            filePath: null,
+            fileSize: 0,
+            extractedText,
+            chunks,
+            numPages: chapters.length,
+            outlineStatus: 'ready',
+            chapters,
+            topicMeta: { level, focusNotes },
+            status: 'ready',
+        });
+
+        res.status(201).json({
+            success: true,
+            data: document,
+            message: 'Topic study pack created! Ready to generate chapter notes.',
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // @desc    Get all users documents
 // @route   GET /documents
 // @access  Private
@@ -149,7 +359,9 @@ export const getDocuments = async (req, res, next) => {
             {
                 $addFields: {
                     flashcardCount: { $size: '$flashcardSets' },
-                    quizCount: { $size: '$quizzes' }
+                    quizCount: { $size: '$quizzes' },
+                    thumbnailUrl: { $arrayElemAt: ['$sourceImages.url', 0] },
+                    sourceType: { $ifNull: ['$sourceType', 'pdf'] },
                 }
             },
             {
@@ -158,6 +370,7 @@ export const getDocuments = async (req, res, next) => {
                     chunks: 0,
                     flashcardSets: 0,
                     quizzes: 0,
+                    sourceImages: 0,
                 }
             },
             { 
@@ -233,8 +446,16 @@ export const deleteDocument = async (req, res, next) => {
             })
         }
 
-        // Delete file from Cloudinary if stored there; otherwise try legacy local path
-        if (document.cloudinaryPublicId) {
+        // Delete assets from Cloudinary if stored there; otherwise try legacy local path
+        if (document.sourceImages?.length > 0) {
+            await Promise.allSettled(
+                document.sourceImages.map((img) =>
+                    cloudinary.uploader.destroy(img.publicId, {
+                        resource_type: img.resourceType || 'image',
+                    })
+                )
+            );
+        } else if (document.cloudinaryPublicId) {
             await cloudinary.uploader
                 .destroy(document.cloudinaryPublicId, {
                     resource_type: document.cloudinaryResourceType || 'raw',

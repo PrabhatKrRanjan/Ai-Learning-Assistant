@@ -260,11 +260,13 @@ export const findRelevantChunks = (chunks, query, maxChunks = 3) => {
     const stopWords = new Set([
         'the', 'is', 'at', 'which', 'on', 'a', 'an', 'and', 'or', 'but',
         'in', 'with', 'to', 'for', 'of', 'as', 'by', 'this', 'that', 'it',
+        'what', 'how', 'why', 'when', 'where', 'who', 'does', 'can', 'are',
+        'tell', 'about', 'explain', 'define',
     ]);
 
     const queryWords = query
         .toLowerCase()
-        .split(/\s+/)
+        .split(/[\s\-_/]+/)
         .map((w) => w.replace(/[^a-z0-9]/g, ''))
         .filter((w) => w.length > 2 && !stopWords.has(w));
 

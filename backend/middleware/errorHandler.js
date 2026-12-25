@@ -23,10 +23,15 @@ const errorHandler = (err, req, res, next) => {
             .join(', ');
     }
 
-    // Multer file size error
+    // Multer upload limit errors
     if (err.code === 'LIMIT_FILE_SIZE') {
         statusCode = 400;
-        message = 'File size exceeds maximum limit of 10MB';
+        message = 'File size exceeds allowed limit (10 MB for PDF, 5 MB per image)';
+    }
+
+    if (err.code === 'LIMIT_FILE_COUNT') {
+        statusCode = 400;
+        message = 'Maximum of 10 images can be uploaded at once';
     }
 
     // JWT Error

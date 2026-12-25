@@ -11,13 +11,18 @@ const documentSchema = new mongoose.Schema({
         required: [true, 'Please provide a document title'],
         trim: true,
     },
+    sourceType: {
+        type: String,
+        enum: ['pdf', 'images', 'topic'],
+        default: 'pdf',
+    },
     fileName: {
         type: String,
-        required: true,
+        default: null,
     },
     filePath: {
         type: String,
-        required: true,
+        default: null,
     },
     cloudinaryPublicId: {
         type: String,
@@ -29,7 +34,46 @@ const documentSchema = new mongoose.Schema({
     },
     fileSize: {
         type: Number,
-        required: true,
+        default: 0,
+    },
+    sourceImages: [{
+        url: {
+            type: String,
+            required: true,
+        },
+        publicId: {
+            type: String,
+            required: true,
+        },
+        resourceType: {
+            type: String,
+            default: 'image',
+        },
+        originalName: {
+            type: String,
+            default: '',
+        },
+        fileSize: {
+            type: Number,
+            default: 0,
+        },
+        order: {
+            type: Number,
+            required: true,
+            min: 0,
+        },
+    }],
+    topicMeta: {
+        level: {
+            type: String,
+            enum: ['beginner', 'intermediate', 'interview', null],
+            default: null,
+        },
+        focusNotes: {
+            type: String,
+            default: '',
+            trim: true,
+        },
     },
     extractedText: {
         type: String,

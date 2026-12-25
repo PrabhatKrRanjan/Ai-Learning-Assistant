@@ -1,3 +1,4 @@
+import fs from 'fs/promises';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -725,5 +726,172 @@ ${context.substring(0, 20000)}`;
     } catch (error) {
         console.error('Gemini API error (explainConcept):', error);
         throw toServiceError(error, 'Failed to explain concept');
+    }
+};
+
+/**
+ * Multimodal OCR: extract structured text from 1-10 uploaded note photos in batches of 3.
+ * @param {Array<{path: string, mimeType: string, order: number}>} imageFiles
+ * @returns {Promise<{text: string, pages: Array<{num: number, text: string}>}>}
+ */
+export const extractTextFromImages = async (imageFiles) => {
+    const sorted = [...imageFiles].sort((a, b) => a.order - b.order);
+    const BATCH_SIZE = 3;
+    const pages = [];
+
+    try {
+        for (let start = 0; start < sorted.length; start += BATCH_SIZE) {
+            const batch = sorted.slice(start, start + BATCH_SIZE);
+            const parts = [];
+
+            const expectedNums = batch.map((img) => img.order + 1);
+            parts.push({
+                text: `You are an accurate OCR and note transcription assistant. Transcribe ALL readable text from the following ${batch.length} study note photo(s), in exact order corresponding to imageNumber values [${expectedNums.join(', ')}].
+
+Rules:
+- Preserve headings, bullet points, numbered lists, code snippets, tables (as clean text/markdown), mathematical formulas, and labels from handwritten diagrams or whiteboards.
+- Do NOT invent or guess unreadable words — mark truly illegible words as [illegible].
+- If an image contains a useful diagram or chart, briefly describe its structure and labels clearly so downstream study notes and quizzes can reference it.
+- Return one entry per image with its exact imageNumber (${expectedNums.join(', ')}).`,
+            });
+
+            for (const img of batch) {
+                const buffer = await fs.readFile(img.path);
+                parts.push({
+                    inlineData: {
+                        mimeType: img.mimeType || 'image/jpeg',
+                        data: buffer.toString('base64'),
+                    },
+                });
+            }
+
+            const response = await callGemini({
+                model: MODEL_NAME,
+                contents: [{ role: 'user', parts }],
+                config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: Type.ARRAY,
+                        items: {
+                            type: Type.OBJECT,
+                            properties: {
+                                imageNumber: { type: Type.INTEGER },
+                                text: { type: Type.STRING },
+                            },
+                            required: ['imageNumber', 'text'],
+                        },
+                    },
+                },
+            });
+
+            const parsed = JSON.parse(response.text || '[]');
+            const parsedMap = new Map();
+            if (Array.isArray(parsed)) {
+                parsed.forEach((item, idx) => {
+                    const fallbackNum = expectedNums[idx] ?? start + idx + 1;
+                    const num = Number(item?.imageNumber) || fallbackNum;
+                    const cleaned = String(item?.text || '').trim();
+                    if (cleaned) parsedMap.set(num, cleaned);
+                });
+            }
+
+            for (const expectedNum of expectedNums) {
+                pages.push({
+                    num: expectedNum,
+                    text: parsedMap.get(expectedNum) || '',
+                });
+            }
+        }
+
+        const nonEmptyPages = pages.filter((p) => p.text.trim().length > 0);
+        const combinedText = nonEmptyPages
+            .map((p) => `--- Photo ${p.num} ---\n${p.text}`)
+            .join('\n\n');
+
+        return {
+            text: combinedText,
+            pages: nonEmptyPages,
+        };
+    } catch (error) {
+        console.error('Gemini API error (extractTextFromImages):', error);
+        throw toServiceError(error, 'Failed to transcribe uploaded note images');
+    }
+};
+
+/**
+ * Topic-Only Study Pack: generate a structured multi-module syllabus and baseline reference notes
+ * so users without a PDF or photos get the full Study Notes / Diagrams / Quiz / Flashcard workspace.
+ */
+export const generateTopicStudyPack = async (
+    topic,
+    level = 'intermediate',
+    chapterCount = 4,
+    focusNotes = ''
+) => {
+    const levelGuidance =
+        level === 'beginner'
+            ? 'Beginner level: explain from first principles with clear analogies and zero assumed prerequisites.'
+            : level === 'interview'
+              ? 'Interview Prep level: emphasize architecture, trade-offs, edge cases, common pitfalls, complexity, and interview questions.'
+              : 'Intermediate level: balance solid conceptual foundations with practical usage, patterns, and real-world examples.';
+
+    const prompt = `Design a cohesive ${chapterCount}-module study syllabus for learning the topic below.
+
+Topic: ${topic}
+Target Level: ${levelGuidance}
+${focusNotes ? `Learner Focus Notes: ${focusNotes}\n` : ''}
+Requirements:
+- Return exactly ${chapterCount} progressive modules ordered from foundational concepts to applied mastery.
+- Each module must have:
+  - title: crisp descriptive module title (no "Module 1:" prefix needed)
+  - summaryHint: concise 1-sentence overview of what the learner will understand
+  - keyTopics: 3-6 concise subtopics
+  - referenceContent: substantive textbook-style reference material (280-420 words in clean Markdown) with accurate definitions, mechanisms, examples, and key takeaways — this serves as the grounded baseline for study notes, diagrams, flashcards, quizzes, and chat.
+- Stay factually accurate and avoid filler.`;
+
+    try {
+        const response = await callGemini({
+            model: MODEL_NAME,
+            contents: prompt,
+            config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                    type: Type.ARRAY,
+                    items: {
+                        type: Type.OBJECT,
+                        properties: {
+                            title: { type: Type.STRING },
+                            summaryHint: { type: Type.STRING },
+                            keyTopics: {
+                                type: Type.ARRAY,
+                                items: { type: Type.STRING },
+                            },
+                            referenceContent: { type: Type.STRING },
+                        },
+                        required: ['title', 'summaryHint', 'keyTopics', 'referenceContent'],
+                    },
+                },
+            },
+        });
+
+        const parsed = JSON.parse(response.text || '[]');
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+            throw new Error('Model returned an empty syllabus');
+        }
+
+        return parsed
+            .filter((mod) => mod?.title?.trim() && mod?.referenceContent?.trim())
+            .slice(0, chapterCount)
+            .map((mod) => ({
+                title: mod.title.trim(),
+                summaryHint: String(mod.summaryHint || '').trim(),
+                keyTopics: Array.isArray(mod.keyTopics)
+                    ? mod.keyTopics.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
+                    : [],
+                referenceContent: String(mod.referenceContent).trim(),
+            }));
+    } catch (error) {
+        console.error('Gemini API error (generateTopicStudyPack):', error);
+        throw toServiceError(error, 'Failed to generate topic study pack');
     }
 };

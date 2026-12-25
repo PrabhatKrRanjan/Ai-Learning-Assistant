@@ -234,7 +234,7 @@ export const getStudyNotes = async (req, res, next) => {
         const { documentId } = req.params;
 
         const document = await Document.findOne({ _id: documentId, userId: req.user._id }).select(
-            'title numPages outlineStatus chapters status chunks.pageNumber extractedText'
+            'title sourceType topicMeta numPages outlineStatus chapters status chunks.pageNumber extractedText'
         );
 
         if (!document) {
@@ -250,13 +250,18 @@ export const getStudyNotes = async (req, res, next) => {
             documentId: document._id,
         }).sort({ chapterIndex: 1, depth: 1 });
 
-        const hasRealPages = Array.isArray(document.chunks) && document.chunks.some((c) => c.pageNumber > 0);
+        const sourceType = document.sourceType || 'pdf';
+        const hasRealPages =
+            sourceType === 'topic' ||
+            (Array.isArray(document.chunks) && document.chunks.some((c) => c.pageNumber > 0));
 
         return res.status(200).json({
             success: true,
             data: {
                 documentId: document._id,
                 title: document.title,
+                sourceType,
+                topicMeta: document.topicMeta || null,
                 status: document.status,
                 numPages: getEffectivePageCount(document),
                 hasRealPages,

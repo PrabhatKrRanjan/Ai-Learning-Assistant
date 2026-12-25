@@ -32,12 +32,35 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-// Configure multer
+// File filter - supported note photos (JPEG, PNG, WEBP)
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+const imageFileFilter = (req, file, cb) => {
+  if (ALLOWED_IMAGE_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    const err = new Error('Only JPEG, PNG, and WEBP images are allowed!');
+    err.statusCode = 400;
+    cb(err, false);
+  }
+};
+
+// Configure multer for PDFs
 const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
     fileSize: parseInt(process.env.MAX_FILE_SIZE) || 10485760 // 10MB default
+  }
+});
+
+// Configure multer for multi-image note uploads (max 10 photos, 5MB each)
+export const imageUpload = multer({
+  storage: storage,
+  fileFilter: imageFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB per image
+    files: 10,
   }
 });
 
