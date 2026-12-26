@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import documentService from '../../services/documentService';
 import ImageGalleryViewer from '../../components/documents/ImageGalleryViewer';
@@ -47,6 +47,12 @@ const DocumentDetailPage = () => {
   const [activeTab, setActiveTab] = useState(
     TABS.some((t) => t.id === initialTab) ? initialTab : 'content'
   );
+
+  const handleAIActionCountChange = useCallback((count) => {
+    setDocument((prev) =>
+      prev && prev.aiActionCount !== count ? { ...prev, aiActionCount: count } : prev
+    );
+  }, []);
 
   useEffect(() => {
     const fetchDocument = async () => {
@@ -113,6 +119,7 @@ const DocumentDetailPage = () => {
     flashcards: document.flashcardCount || 0,
     quizzes: document.quizCount || 0,
     'study-notes': document.studyNoteCount || 0,
+    'ai-actions': document.aiActionCount || 0,
   };
 
   const getSubtitle = () => {
@@ -366,7 +373,13 @@ const DocumentDetailPage = () => {
         />
       )}
       {activeTab === 'chat' && <ChatInterface documentId={document._id} sourceType={sourceType} />}
-      {activeTab === 'ai-actions' && <AIActions documentId={document._id} />}
+      {activeTab === 'ai-actions' && (
+        <AIActions
+          documentId={document._id}
+          sourceType={sourceType}
+          onHistoryCountChange={handleAIActionCountChange}
+        />
+      )}
       {activeTab === 'flashcards' && <FlashcardTab documentId={document._id} />}
       {activeTab === 'quizzes' && <QuizTab documentId={document._id} documentTitle={document.title} />}
     </div>

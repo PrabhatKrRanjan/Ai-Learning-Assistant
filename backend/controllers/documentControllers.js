@@ -3,6 +3,7 @@ import Flashcard from '../models/Flashcard.js';
 import Quiz from '../models/Quiz.js';
 import ChatHistory from '../models/ChatHistory.js';
 import StudyNote from '../models/StudyNote.js';
+import AIAction from '../models/AIAction.js';
 import cloudinary, { isCloudinaryConfigured } from '../config/cloudinary.js';
 import { extractTextFromPDF } from '../utils/pdfParser.js';
 import { extractTextFromImages, generateTopicStudyPack } from '../utils/geminiService.js';
@@ -404,11 +405,12 @@ export const getDocument = async (req, res, next) => {
             })
         }
 
-        // Get count of associated flashcards, quizzes, and study notes
-        const [flashcardCount, quizCount, studyNoteCount] = await Promise.all([
+        // Get count of associated flashcards, quizzes, study notes, and saved AI actions
+        const [flashcardCount, quizCount, studyNoteCount, aiActionCount] = await Promise.all([
             Flashcard.countDocuments({ documentId: document._id, userId: req.user._id }),
             Quiz.countDocuments({ documentId: document._id, userId: req.user._id }),
             StudyNote.countDocuments({ documentId: document._id, userId: req.user._id }),
+            AIAction.countDocuments({ documentId: document._id, userId: req.user._id }),
         ]);
 
         // Update last accessed
@@ -420,6 +422,7 @@ export const getDocument = async (req, res, next) => {
         documentData.flashcardCount = flashcardCount;
         documentData.quizCount = quizCount;
         documentData.studyNoteCount = studyNoteCount;
+        documentData.aiActionCount = aiActionCount;
         documentData.chapterCount = document.chapters?.length || 0;
 
         res.status(200).json({
@@ -469,12 +472,13 @@ export const deleteDocument = async (req, res, next) => {
             await fs.unlink(localPath).catch(() => {});
         }
 
-        // Cascade delete associated flashcards, quizzes, chat history, and study notes
+        // Cascade delete associated flashcards, quizzes, chat history, study notes, and AI actions
         await Promise.all([
             Flashcard.deleteMany({ documentId: document._id, userId: req.user._id }),
             Quiz.deleteMany({ documentId: document._id, userId: req.user._id }),
             ChatHistory.deleteMany({ documentId: document._id, userId: req.user._id }),
             StudyNote.deleteMany({ documentId: document._id, userId: req.user._id }),
+            AIAction.deleteMany({ documentId: document._id, userId: req.user._id }),
         ]);
 
         // Delete document

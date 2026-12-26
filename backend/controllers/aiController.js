@@ -3,6 +3,7 @@ import Flashcard from '../models/Flashcard.js';
 import Quiz from '../models/Quiz.js';
 import ChatHistory from '../models/ChatHistory.js';
 import StudyNote from '../models/StudyNote.js';
+import AIAction from '../models/AIAction.js';
 import * as geminiService from '../utils/geminiService.js';
 import {
     buildOutlineInput,
@@ -466,12 +467,29 @@ export const generateSummary = async (req, res, next) => {
 
         const summary = await geminiService.generateSummary(document.extractedText || '');
 
+        const savedAction = await AIAction.create({
+            userId: req.user._id,
+            documentId: document._id,
+            type: 'summary',
+            prompt: 'Document Summary',
+            response: summary,
+            relevantChunks: [],
+            relevantPages: [],
+        });
+
         res.status(200).json({
             success: true,
             data: {
+                _id: savedAction._id,
                 documentId: document._id,
                 title: document.title,
+                type: savedAction.type,
+                prompt: savedAction.prompt,
                 summary,
+                response: savedAction.response,
+                relevantChunks: savedAction.relevantChunks,
+                relevantPages: savedAction.relevantPages,
+                createdAt: savedAction.createdAt,
             },
             message: 'Summary generated successfully',
         });
@@ -586,21 +604,111 @@ export const explainConcept = async (req, res, next) => {
             });
         }
 
-        const relevantChunks = findRelevantChunks(document.chunks, concept, 3);
+        const cleanConcept = concept.trim();
+        const relevantChunks = findRelevantChunks(document.chunks, cleanConcept, 3);
+        const chunkIndices = relevantChunks.map((c) => c.chunkIndex);
+        const relevantPages = [...new Set(relevantChunks.map((c) => c.pageNumber).filter((p) => p > 0))].sort(
+            (a, b) => a - b
+        );
         const context = relevantChunks.map((c) => c.content).join('\n\n');
-        const explanation = await geminiService.explainConcept(concept, context);
+        const explanation = await geminiService.explainConcept(cleanConcept, context);
+
+        const savedAction = await AIAction.create({
+            userId: req.user._id,
+            documentId: document._id,
+            type: 'explain',
+            prompt: cleanConcept,
+            response: explanation,
+            relevantChunks: chunkIndices,
+            relevantPages,
+        });
 
         res.status(200).json({
             success: true,
             data: {
-                concept,
+                _id: savedAction._id,
+                documentId: document._id,
+                type: savedAction.type,
+                prompt: savedAction.prompt,
+                concept: cleanConcept,
                 explanation,
-                relevantChunks: relevantChunks.map((c) => c.chunkIndex),
-                relevantPages: [...new Set(relevantChunks.map((c) => c.pageNumber).filter((p) => p > 0))].sort(
-                    (a, b) => a - b
-                ),
+                response: savedAction.response,
+                relevantChunks: chunkIndices,
+                relevantPages,
+                createdAt: savedAction.createdAt,
             },
             message: 'Explanation generated successfully',
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * @desc    Get saved AI Actions history (summaries & concept explanations) for a document
+ * @route   GET /api/ai/actions-history/:documentId
+ * @access  Private
+ */
+export const getAIActionHistory = async (req, res, next) => {
+    try {
+        const { documentId } = req.params;
+        const { type } = req.query;
+
+        if (!documentId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please provide documentId',
+                statusCode: 400,
+            });
+        }
+
+        const filter = {
+            userId: req.user._id,
+            documentId,
+        };
+
+        if (type === 'summary' || type === 'explain') {
+            filter.type = type;
+        }
+
+        const history = await AIAction.find(filter).sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            count: history.length,
+            data: history,
+            message: 'AI Actions history retrieved successfully',
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * @desc    Delete a single saved AI Action entry
+ * @route   DELETE /api/ai/actions-history/:actionId
+ * @access  Private
+ */
+export const deleteAIAction = async (req, res, next) => {
+    try {
+        const action = await AIAction.findOne({
+            _id: req.params.actionId,
+            userId: req.user._id,
+        });
+
+        if (!action) {
+            return res.status(404).json({
+                success: false,
+                error: 'Saved AI action not found',
+                statusCode: 404,
+            });
+        }
+
+        await action.deleteOne();
+
+        return res.status(200).json({
+            success: true,
+            message: 'Saved AI action deleted successfully',
         });
     } catch (error) {
         next(error);

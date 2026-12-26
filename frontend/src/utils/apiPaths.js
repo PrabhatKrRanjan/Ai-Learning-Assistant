@@ -30,6 +30,8 @@ export const API_PATHS = {
     DELETE_STUDY_NOTE: (noteId) => `/api/ai/study-notes/${noteId}`,
     CHAT: "/api/ai/chat",
     EXPLAIN_CONCEPT: "/api/ai/explain-concept",
+    GET_ACTIONS_HISTORY: (documentId) => `/api/ai/actions-history/${documentId}`,
+    DELETE_AI_ACTION: (actionId) => `/api/ai/actions-history/${actionId}`,
     GET_CHAT_HISTORY: (documentId) => `/api/ai/chat-history/${documentId}`,
   },
 

@@ -104,6 +104,29 @@ const explainConcept = async (documentId, concept) => {
     }
 };
 
+const getAIActionHistory = async (documentId, type) => {
+    try {
+        const response = await axiosInstance.get(
+            API_PATHS.AI.GET_ACTIONS_HISTORY(documentId),
+            type ? { params: { type } } : undefined
+        );
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to fetch AI Actions history." };
+    }
+};
+
+const deleteAIAction = async (actionId) => {
+    try {
+        const response = await axiosInstance.delete(
+            API_PATHS.AI.DELETE_AI_ACTION(actionId)
+        );
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || { message: "Failed to delete saved AI action." };
+    }
+};
+
 const getChatHistory = async (documentId) => {
     try {
         const response = await axiosInstance.get(
@@ -125,6 +148,8 @@ const aiService = {
     deleteStudyNote,
     chat,
     explainConcept,
+    getAIActionHistory,
+    deleteAIAction,
     getChatHistory
 };
 

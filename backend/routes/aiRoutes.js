@@ -9,7 +9,9 @@ import {
   deleteStudyNote,
   chat,
   explainConcept,
-  getChatHistory
+  getChatHistory,
+  getAIActionHistory,
+  deleteAIAction
 } from '../controllers/aiController.js'
 import protect from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rateLimiter.js';
@@ -28,6 +30,8 @@ router.get('/study-notes/:documentId', getStudyNotes);
 router.delete('/study-notes/:noteId', deleteStudyNote);
 router.post('/chat', aiLimiter, chat);
 router.post('/explain-concept', aiLimiter, explainConcept);
+router.get('/actions-history/:documentId', getAIActionHistory);
+router.delete('/actions-history/:actionId', deleteAIAction);
 router.get('/chat-history/:documentId', getChatHistory);
 
 export default router;
