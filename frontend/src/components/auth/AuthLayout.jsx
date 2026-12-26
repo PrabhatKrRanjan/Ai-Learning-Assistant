@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { BookMarked, BrainCircuit, MessageSquare, Moon, Network, Sparkles, Sun } from 'lucide-react';
+import { BookMarked, BrainCircuit, GraduationCap, MessageSquare, Moon, Network, Sun } from 'lucide-react';
 
 const HIGHLIGHTS = [
   {
@@ -19,7 +19,7 @@ const HIGHLIGHTS = [
     description: 'Ask with page citations, summarize, explain concepts, and save history.',
   },
   {
-    icon: Sparkles,
+    icon: GraduationCap,
     title: 'Flashcards, quizzes & progress',
     description: 'Active recall decks, graded quizzes, and a 10-week study heatmap.',
   },
@@ -31,15 +31,15 @@ const AuthLayout = ({ title, subtitle, children, footer }) => {
   return (
     <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-12 bg-(--bg-app) text-(--text-primary)">
       {/* Desktop Editorial Brand Panel */}
-      <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between p-10 xl:p-14 bg-[#0d3330] dark:bg-[#0e1520] text-white border-r border-white/10 relative overflow-hidden">
+      <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between p-10 xl:p-14 bg-[#0d3330] dark:bg-[#0d131f] text-white border-r border-white/10 dark:border-[#1e2633] relative overflow-hidden">
         <div
           aria-hidden="true"
           className="absolute inset-0 opacity-[0.06] bg-[radial-gradient(#ffffff_1px,transparent_1px)] bg-[length:20px_20px] pointer-events-none"
         />
 
         <div className="relative flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
-            <BrainCircuit className="w-5 h-5 text-emerald-300" strokeWidth={2.2} />
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 dark:bg-blue-500/20 border border-emerald-400/30 dark:border-blue-400/30 flex items-center justify-center">
+            <BrainCircuit className="w-5 h-5 text-emerald-300 dark:text-blue-400" strokeWidth={2.2} />
           </div>
           <span className="text-base font-semibold tracking-tight text-white">
             AI Learning Assistant
@@ -48,13 +48,13 @@ const AuthLayout = ({ title, subtitle, children, footer }) => {
 
         <div className="relative space-y-8 my-auto py-12">
           <div className="space-y-4">
-            <span className="inline-block font-mono text-[11px] font-medium uppercase tracking-widest text-emerald-300/90 px-2.5 py-1 rounded-md border border-emerald-400/25 bg-emerald-500/10">
+            <span className="inline-block font-mono text-[11px] font-medium uppercase tracking-widest text-emerald-300/90 dark:text-blue-300 px-2.5 py-1 rounded-md border border-emerald-400/25 dark:border-blue-400/30 bg-emerald-500/10 dark:bg-blue-500/12">
               Study Studio
             </span>
             <h2 className="font-display text-4xl xl:text-[42px] font-medium leading-[1.15] tracking-tight text-white">
               Read deeply. Learn visually. Remember longer.
             </h2>
-            <p className="text-[15px] text-emerald-100/75 leading-relaxed max-w-md">
+            <p className="text-[15px] text-emerald-100/75 dark:text-slate-300 leading-relaxed max-w-md">
               One focused studio for PDFs, handwritten note photos, and topic guides — complete with visual diagrams, grounded chat, flashcards, and graded quizzes.
             </p>
           </div>
@@ -63,11 +63,11 @@ const AuthLayout = ({ title, subtitle, children, footer }) => {
             {HIGHLIGHTS.map((item) => (
               <li key={item.title} className="flex items-start gap-3.5">
                 <span className="w-8 h-8 rounded-lg bg-white/8 border border-white/12 flex items-center justify-center shrink-0 mt-0.5">
-                  <item.icon className="w-4 h-4 text-emerald-300" />
+                  <item.icon className="w-4 h-4 text-emerald-300 dark:text-blue-400" />
                 </span>
                 <div>
                   <p className="text-[14px] font-semibold text-white">{item.title}</p>
-                  <p className="text-[13px] text-emerald-100/65 leading-snug">
+                  <p className="text-[13px] text-emerald-100/65 dark:text-slate-400 leading-snug">
                     {item.description}
                   </p>
                 </div>
@@ -76,7 +76,7 @@ const AuthLayout = ({ title, subtitle, children, footer }) => {
           </ul>
         </div>
 
-        <p className="relative font-mono text-[11px] text-emerald-100/50">
+        <p className="relative font-mono text-[11px] text-emerald-100/50 dark:text-slate-500">
           Powered by Google Gemini • Built for focused learning
         </p>
       </aside>

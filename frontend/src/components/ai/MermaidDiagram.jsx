@@ -2,11 +2,8 @@ import React, { useEffect, useId, useState } from 'react';
 import Modal from '../common/Modal';
 import { useTheme } from '../../context/ThemeContext';
 import { loadMermaid, normalizeWalkthrough, sanitizeMermaidCode } from '../../utils/mermaidHelper';
-import toast from 'react-hot-toast';
 import {
   AlertTriangle,
-  Code2,
-  Copy,
   Download,
   ListOrdered,
   Loader2,
@@ -37,7 +34,6 @@ const MermaidDiagram = ({
   const [svg, setSvg] = useState('');
   const [loading, setLoading] = useState(true);
   const [parseError, setParseError] = useState('');
-  const [showSource, setShowSource] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
 
   const sanitized = sanitizeMermaidCode(code);
@@ -85,15 +81,6 @@ const MermaidDiagram = ({
     };
   }, [sanitized, reactId, theme]);
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(sanitized);
-      toast.success('Mermaid code copied!');
-    } catch {
-      toast.error('Could not copy diagram code.');
-    }
-  };
-
   const handleDownloadSvg = () => {
     if (!svg) return;
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
@@ -119,52 +106,28 @@ const MermaidDiagram = ({
           <h5 className="text-[13px] font-semibold text-(--text-primary) truncate">{title}</h5>
         </div>
 
-        <div className="no-print flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => setShowSource((prev) => !prev)}
-            className={`p-1.5 rounded-lg transition-colors ${
-              showSource
-                ? 'bg-(--accent-soft) text-(--accent-text)'
-                : 'text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary)'
-            }`}
-            title="Toggle Mermaid source"
-            aria-label="Toggle Mermaid source"
-          >
-            <Code2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="p-1.5 rounded-lg text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary) transition-colors"
-            title="Copy Mermaid code"
-            aria-label="Copy Mermaid code"
-          >
-            <Copy className="w-4 h-4" />
-          </button>
-          {svg && (
-            <>
-              <button
-                type="button"
-                onClick={handleDownloadSvg}
-                className="p-1.5 rounded-lg text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary) transition-colors"
-                title="Download SVG"
-                aria-label="Download SVG"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomOpen(true)}
-                className="p-1.5 rounded-lg text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary) transition-colors"
-                title="Expand diagram"
-                aria-label="Expand diagram"
-              >
-                <Maximize2 className="w-4 h-4" />
-              </button>
-            </>
-          )}
-        </div>
+        {svg && (
+          <div className="no-print flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={handleDownloadSvg}
+              className="p-1.5 rounded-lg text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary) transition-colors"
+              title="Download SVG"
+              aria-label="Download SVG"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              className="p-1.5 rounded-lg text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-primary) transition-colors"
+              title="Expand diagram"
+              aria-label="Expand diagram"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Body */}
@@ -179,21 +142,14 @@ const MermaidDiagram = ({
             <div className="flex items-start gap-2.5 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
               <div>
-                <p className="font-semibold">Diagram syntax could not be rendered</p>
+                <p className="font-semibold">Diagram could not be rendered</p>
                 <p className="text-xs opacity-90 mt-0.5">
-                  The AI output had an invalid diagram line. You can inspect the source below or regenerate this chapter.
+                  Please regenerate this chapter to rebuild the diagram cleanly.
                 </p>
               </div>
             </div>
-            <div className="no-print flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowSource(true)}
-                className="px-3 py-1.5 text-xs font-semibold bg-(--bg-surface) border border-amber-500/35 text-amber-700 dark:text-amber-300 rounded-lg hover:bg-amber-500/10"
-              >
-                View Source
-              </button>
-              {onRegenerate && (
+            {onRegenerate && (
+              <div className="no-print">
                 <button
                   type="button"
                   onClick={onRegenerate}
@@ -202,8 +158,8 @@ const MermaidDiagram = ({
                   <RefreshCw className="w-3.5 h-3.5" />
                   Regenerate Chapter
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -211,12 +167,6 @@ const MermaidDiagram = ({
             className="w-full overflow-x-auto flex justify-center [&>svg]:max-w-full [&>svg]:h-auto"
             dangerouslySetInnerHTML={{ __html: svg }}
           />
-        )}
-
-        {showSource && (
-          <pre className="no-print mt-4 p-3 rounded-xl bg-slate-950 text-slate-100 border border-(--border-hairline) text-xs font-mono overflow-x-auto leading-relaxed">
-            <code>{sanitized}</code>
-          </pre>
         )}
 
         {caption && (

@@ -13,7 +13,8 @@ import toast from 'react-hot-toast';
 import {
   FileText,
   MessageSquare,
-  Sparkles,
+  Compass,
+  NotebookPen,
   BookOpen,
   BookMarked,
   BrainCircuit,
@@ -27,7 +28,7 @@ const TABS = [
   { id: 'content', label: 'Overview', icon: FileText },
   { id: 'study-notes', label: 'Study Notes', icon: BookMarked },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'ai-actions', label: 'AI Actions', icon: Sparkles },
+  { id: 'ai-actions', label: 'AI Actions', icon: NotebookPen },
   { id: 'flashcards', label: 'Flashcards', icon: BookOpen },
   { id: 'quizzes', label: 'Quizzes', icon: BrainCircuit },
 ];
@@ -200,8 +201,8 @@ const DocumentDetailPage = () => {
         </div>
       )}
 
-      {/* Underline Studio Tab Bar */}
-      <div className="no-print flex items-center gap-1 sm:gap-2 overflow-x-auto border-b border-(--border-hairline) mb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Studio Tab Bar — pill strip on mobile, bold underline bar on tablet/desktop */}
+      <div className="no-print mb-6 p-1 rounded-xl bg-(--bg-subtle)/75 border border-(--border-hairline) sm:p-0 sm:rounded-none sm:bg-transparent sm:border-0 sm:border-b sm:border-(--border-hairline) flex items-center gap-1 sm:gap-2 overflow-x-auto snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -210,20 +211,23 @@ const DocumentDetailPage = () => {
             <button
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
-              className={`relative inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2.5 text-[13px] sm:text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+              className={`relative snap-start inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 py-2 sm:py-2.5 text-[13.5px] sm:text-[14px] tracking-[-0.01em] whitespace-nowrap shrink-0 rounded-lg sm:rounded-none transition-all ${
                 isActive
-                  ? 'text-(--text-primary) font-semibold'
-                  : 'text-(--text-secondary) hover:text-(--text-primary)'
+                  ? 'bg-(--bg-surface) sm:bg-transparent text-(--text-primary) font-bold border border-(--border-hairline) sm:border-0'
+                  : 'text-(--text-secondary) font-semibold hover:text-(--text-primary) border border-transparent sm:border-0'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-(--accent)' : 'text-(--text-muted)'}`} />
+              <Icon
+                className={`w-4 h-4 shrink-0 ${isActive ? 'text-(--accent)' : 'text-(--text-secondary)/80'}`}
+                strokeWidth={isActive ? 2.25 : 2}
+              />
               <span>{tab.label}</span>
               {count > 0 && (
                 <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                  className={`font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums ${
                     isActive
                       ? 'bg-(--accent-soft) text-(--accent-text)'
-                      : 'bg-(--bg-subtle) text-(--text-muted)'
+                      : 'bg-(--bg-surface) sm:bg-(--bg-subtle) text-(--text-secondary)'
                   }`}
                 >
                   {count}
@@ -232,7 +236,7 @@ const DocumentDetailPage = () => {
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 right-0 bottom-0 h-[2px] bg-(--accent) rounded-full"
+                  className="hidden sm:block absolute left-0 right-0 bottom-0 h-[2.5px] bg-(--accent) rounded-full"
                 />
               )}
             </button>
@@ -254,7 +258,7 @@ const DocumentDetailPage = () => {
 
           {sourceType === 'topic' && (
             <div className="p-3 rounded-xl bg-(--bg-subtle) border border-(--border-hairline) flex items-center gap-2 text-xs text-(--text-secondary)">
-              <Sparkles className="w-4 h-4 text-(--accent) shrink-0" />
+              <Compass className="w-4 h-4 text-(--accent) shrink-0" />
               <span>
                 AI-generated syllabus (not grounded in an uploaded file) — verify critical facts for exams or interviews.
               </span>

@@ -12,24 +12,24 @@ import {
   BookOpen,
   BrainCircuit,
   Clock,
+  Compass,
   FileText,
   Flame,
   Images,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 
 const SOURCE_META = {
   pdf: { label: 'PDF', icon: FileText },
   images: { label: 'PHOTOS', icon: Images },
-  topic: { label: 'TOPIC', icon: Sparkles },
+  topic: { label: 'TOPIC', icon: Compass },
 };
 
 const getHeatLevel = (count) => {
   if (!count || count <= 0) return 'bg-(--bg-subtle) border-(--border-hairline)';
-  if (count === 1) return 'bg-emerald-500/25 border-emerald-500/30';
-  if (count <= 3) return 'bg-emerald-500/55 border-emerald-500/60';
-  return 'bg-emerald-500 border-emerald-600/80';
+  if (count === 1) return 'bg-(--accent)/25 border-(--accent)/35';
+  if (count <= 3) return 'bg-(--accent)/55 border-(--accent)/65';
+  return 'bg-(--accent) border-(--accent-hover)';
 };
 
 const DashboardPage = () => {
@@ -173,7 +173,7 @@ const DashboardPage = () => {
             to="/documents?create=topic"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--bg-subtle) rounded-lg transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-(--accent)" />
+            <Compass className="w-3.5 h-3.5 text-(--accent)" />
             From Topic
           </Link>
         </div>
@@ -286,9 +286,9 @@ const DashboardPage = () => {
             <div className="flex items-center gap-1">
               <span>Less</span>
               <span className="w-2.5 h-2.5 rounded-[2px] border bg-(--bg-subtle) border-(--border-hairline)" />
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-500/25" />
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-500/55" />
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-500" />
+              <span className="w-2.5 h-2.5 rounded-[2px] bg-(--accent)/25" />
+              <span className="w-2.5 h-2.5 rounded-[2px] bg-(--accent)/55" />
+              <span className="w-2.5 h-2.5 rounded-[2px] bg-(--accent)" />
               <span>More</span>
             </div>
           </div>

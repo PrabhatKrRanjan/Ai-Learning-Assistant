@@ -12,7 +12,7 @@ import {
   ChevronRight,
   RotateCcw,
   Star,
-  Sparkles,
+  Plus,
   BookOpen,
   CheckCircle2,
   Loader2,
@@ -124,7 +124,7 @@ const FlashcardPage = () => {
           disabled={generating}
           className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
         >
-          {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           {generating ? 'Generating...' : 'Generate New Set'}
         </button>
       </PageHeader>

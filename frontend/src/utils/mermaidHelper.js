@@ -3,23 +3,23 @@ let mermaidInstancePromise = null;
 const getMermaidThemeVariables = (mode = 'light') => {
   if (mode === 'dark') {
     return {
-      primaryColor: '#132a27',
+      primaryColor: '#132038',
       primaryTextColor: '#f3f4f6',
-      primaryBorderColor: '#10b981',
-      lineColor: '#34d399',
-      secondaryColor: '#141b24',
-      tertiaryColor: '#0f172a',
-      clusterBkg: '#141b24',
-      clusterBorder: '#334155',
-      edgeLabelBackground: '#111827',
+      primaryBorderColor: '#3b82f6',
+      lineColor: '#60a5fa',
+      secondaryColor: '#111620',
+      tertiaryColor: '#0b0e14',
+      clusterBkg: '#111620',
+      clusterBorder: '#2e3a4e',
+      edgeLabelBackground: '#161d2b',
       textColor: '#f3f4f6',
     };
   }
   return {
-    primaryColor: '#ecfdf5',
+    primaryColor: '#eef5f4',
     primaryTextColor: '#111827',
-    primaryBorderColor: '#0f766e',
-    lineColor: '#0f766e',
+    primaryBorderColor: '#14534d',
+    lineColor: '#14534d',
     secondaryColor: '#faf9f6',
     tertiaryColor: '#f3f2ee',
     clusterBkg: '#faf9f6',

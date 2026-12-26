@@ -54,7 +54,7 @@ const ImageGalleryViewer = ({ images = [] }) => {
             href={current.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center hover:text-emerald-300"
+            className="inline-flex items-center hover:text-(--accent-text)"
             title="Open full image"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -72,7 +72,7 @@ const ImageGalleryViewer = ({ images = [] }) => {
               onClick={() => setActiveIndex(idx)}
               className={`relative shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition-all ${
                 idx === activeIndex
-                  ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                  ? 'border-(--accent) ring-2 ring-(--accent)/20'
                   : 'border-slate-200 opacity-70 hover:opacity-100'
               }`}
               aria-label={`View photo ${idx + 1}`}

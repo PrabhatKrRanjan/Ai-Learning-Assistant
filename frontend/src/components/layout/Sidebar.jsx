@@ -101,7 +101,7 @@ const Sidebar = () => {
         >
           <span className="inline-flex items-center gap-2.5">
             {isDark ? <Moon size={16} className="text-(--accent)" /> : <Sun size={16} className="text-(--text-muted)" />}
-            {isDark ? 'Dark Focus' : 'Editorial Light'}
+            {isDark ? 'Midnight Cobalt' : 'Editorial Light'}
           </span>
           <span
             className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors ${

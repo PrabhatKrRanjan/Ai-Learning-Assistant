@@ -48,12 +48,11 @@ const generateOutline = async (documentId, force = false) => {
     }
 };
 
-const generateChapterNote = async ({ documentId, chapterIndex, depth = 'detailed', force = false }) => {
+const generateChapterNote = async ({ documentId, chapterIndex, force = false }) => {
     try {
         const response = await axiosInstance.post(API_PATHS.AI.GENERATE_CHAPTER_NOTE, {
             documentId,
             chapterIndex,
-            depth,
             force,
         });
         return response.data;

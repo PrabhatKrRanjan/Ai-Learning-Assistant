@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from '../../context/ThemeContext';
 import aiService from '../../services/aiService';
 import {
   downloadNotesAsHtml,
@@ -19,6 +20,10 @@ import {
   BrainCircuit,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Code2,
   Lightbulb,
   ListChecks,
@@ -26,7 +31,7 @@ import {
   Network,
   Play,
   RefreshCw,
-  Sparkles,
+  PenLine,
   Square,
   Target,
 } from 'lucide-react';
@@ -41,6 +46,7 @@ const DIFFICULTY_OPTIONS = [
 ];
 
 const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitchTab }) => {
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const stopBatchRef = useRef(false);
 
@@ -74,7 +80,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
   });
 
   const [selectedChapter, setSelectedChapter] = useState(0);
-  const [depth, setDepth] = useState('detailed');
+  const [mobileChaptersOpen, setMobileChaptersOpen] = useState(false);
   const [generatingOutline, setGeneratingOutline] = useState(false);
   const [generatingChapter, setGeneratingChapter] = useState(null);
   const [batchProgress, setBatchProgress] = useState(null);
@@ -119,33 +125,36 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
   const noteMap = useMemo(() => {
     const map = new Map();
     for (const note of outlineData.notes) {
-      map.set(`${note.chapterIndex}:${note.depth}`, note);
+      if (!note.depth || note.depth === 'detailed') {
+        map.set(note.chapterIndex, note);
+      }
     }
     return map;
   }, [outlineData.notes]);
 
   const activeChapter =
     outlineData.chapters.find((c) => c.chapterIndex === selectedChapter) || outlineData.chapters[0];
-  const activeNote = activeChapter ? noteMap.get(`${activeChapter.chapterIndex}:${depth}`) : null;
+  const activeNote = activeChapter ? noteMap.get(activeChapter.chapterIndex) : null;
+  const activePosition = activeChapter
+    ? outlineData.chapters.findIndex((c) => c.chapterIndex === activeChapter.chapterIndex)
+    : 0;
 
-  const allCachedNotesForDepth = useMemo(
+  const allCachedNotes = useMemo(
     () =>
       outlineData.chapters
-        .map((ch) => ({ ch, note: noteMap.get(`${ch.chapterIndex}:${depth}`) }))
+        .map((ch) => ({ ch, note: noteMap.get(ch.chapterIndex) }))
         .filter((item) => Boolean(item.note)),
-    [outlineData.chapters, noteMap, depth]
+    [outlineData.chapters, noteMap]
   );
 
-  const pendingChaptersForDepth = useMemo(
-    () => outlineData.chapters.filter((ch) => !noteMap.has(`${ch.chapterIndex}:${depth}`)),
-    [outlineData.chapters, noteMap, depth]
+  const pendingChapters = useMemo(
+    () => outlineData.chapters.filter((ch) => !noteMap.has(ch.chapterIndex)),
+    [outlineData.chapters, noteMap]
   );
 
   const upsertNoteLocally = (newNote) => {
     setOutlineData((prev) => {
-      const filtered = prev.notes.filter(
-        (n) => !(n.chapterIndex === newNote.chapterIndex && n.depth === newNote.depth)
-      );
+      const filtered = prev.notes.filter((n) => n.chapterIndex !== newNote.chapterIndex);
       return { ...prev, notes: [...filtered, newNote] };
     });
   };
@@ -176,7 +185,6 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
       const res = await aiService.generateChapterNote({
         documentId,
         chapterIndex,
-        depth,
         force,
       });
       if (res.data) upsertNoteLocally(res.data);
@@ -196,9 +204,9 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
   };
 
   const runGenerateAll = async () => {
-    const pending = [...pendingChaptersForDepth];
+    const pending = [...pendingChapters];
     if (pending.length === 0) {
-      toast.success('All chapters already have cached notes for this depth!');
+      toast.success('All chapters already have cached study notes!');
       return;
     }
 
@@ -234,11 +242,11 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
   };
 
   const handleGenerateAllClick = () => {
-    if (pendingChaptersForDepth.length === 0) {
-      toast.success('All chapters already have cached notes for this depth!');
+    if (pendingChapters.length === 0) {
+      toast.success('All chapters already have cached study notes!');
       return;
     }
-    if (pendingChaptersForDepth.length === 1) {
+    if (pendingChapters.length === 1) {
       runGenerateAll();
       return;
     }
@@ -247,7 +255,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
 
   const handleExport = async (format, allCached = false) => {
     const items = allCached
-      ? allCachedNotesForDepth
+      ? allCachedNotes
       : activeChapter && activeNote
         ? [{ ch: activeChapter, note: activeNote }]
         : [];
@@ -257,9 +265,9 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
       return;
     }
 
-    const depthLabel = depth === 'quick' ? 'Quick Revision Notes' : 'Detailed Study Guide';
+    const guideLabel = 'Study Guide';
     if (format === 'md') {
-      downloadNotesAsMarkdown(documentTitle, items, depthLabel, sourceType);
+      downloadNotesAsMarkdown(documentTitle, items, guideLabel, sourceType);
       toast.success(
         allCached ? `Downloaded ${items.length} chapters (.md)!` : 'Notes downloaded (.md)!'
       );
@@ -269,9 +277,9 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
     setExportingTarget(allCached ? 'book' : 'chapter');
     try {
       if (format === 'pdf') {
-        await printNotesAsPdf(documentTitle, items, depthLabel, sourceType);
+        await printNotesAsPdf(documentTitle, items, guideLabel, sourceType, theme);
       } else {
-        await downloadNotesAsHtml(documentTitle, items, depthLabel, sourceType);
+        await downloadNotesAsHtml(documentTitle, items, guideLabel, sourceType, theme);
         toast.success(
           allCached
             ? `Downloaded offline booklet (${items.length} chapters)!`
@@ -367,29 +375,9 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-mono text-[11.5px] font-medium text-(--text-muted) tabular-nums">
             {sourceType === 'topic'
-              ? `${outlineData.chapters.length} MODULES • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} DONE`
-              : `${outlineData.chapters.length} ${outlineData.chapters.length === 1 ? 'CH' : 'CHS'} • ${outlineData.numPages} ${outlineData.numPages === 1 ? unitLowerSingular.toUpperCase() : unitLowerPlural.toUpperCase()} • ${allCachedNotesForDepth.length}/${outlineData.chapters.length} DONE`}
+              ? `${outlineData.chapters.length} MODULES • ${allCachedNotes.length}/${outlineData.chapters.length} DONE`
+              : `${outlineData.chapters.length} ${outlineData.chapters.length === 1 ? 'CH' : 'CHS'} • ${outlineData.numPages} ${outlineData.numPages === 1 ? unitLowerSingular.toUpperCase() : unitLowerPlural.toUpperCase()} • ${allCachedNotes.length}/${outlineData.chapters.length} DONE`}
           </span>
-
-          <div className="inline-flex p-0.5 rounded-lg bg-(--bg-subtle) border border-(--border-hairline)">
-            {[
-              { id: 'detailed', label: 'Detailed' },
-              { id: 'quick', label: 'Quick Revision' },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setDepth(opt.id)}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  depth === opt.id
-                    ? 'bg-(--bg-surface) text-(--accent-text) shadow-xs'
-                    : 'text-(--text-secondary) hover:text-(--text-primary)'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -408,19 +396,19 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
             <button
               type="button"
               onClick={handleGenerateAllClick}
-              disabled={generatingChapter !== null || pendingChaptersForDepth.length === 0}
+              disabled={generatingChapter !== null || pendingChapters.length === 0}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-(--bg-surface) border border-(--border-hairline) text-(--text-primary) hover:border-(--border-strong) hover:bg-(--bg-subtle) rounded-lg transition-colors disabled:opacity-45"
             >
               <Play className="w-3 h-3 text-(--accent)" />
-              {pendingChaptersForDepth.length > 0
-                ? `Generate All (${pendingChaptersForDepth.length})`
+              {pendingChapters.length > 0
+                ? `Generate All (${pendingChapters.length})`
                 : 'All Generated'}
             </button>
           )}
 
-          {allCachedNotesForDepth.length > 0 && (
+          {allCachedNotes.length > 0 && (
             <ExportMenu
-              label={`Export Book (${allCachedNotesForDepth.length})`}
+              label={`Export Book (${allCachedNotes.length})`}
               loading={exportingTarget === 'book'}
               onSelect={(format) => handleExport(format, true)}
             />
@@ -443,37 +431,136 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
 
       {/* Main Split View: Editorial Chapter Rail + Reading Pane */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7">
-        {/* Mobile Horizontal Chapter Chip Strip */}
-        <div className="no-print flex lg:hidden items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {outlineData.chapters.map((ch) => {
-            const isActive = activeChapter?.chapterIndex === ch.chapterIndex;
-            const isCached = noteMap.has(`${ch.chapterIndex}:${depth}`);
-            const isGeneratingThis = generatingChapter === ch.chapterIndex;
-
-            return (
+        {/* Mobile Chapter Switcher (Clear title + accordion list + Prev/Next) */}
+        <div className="no-print lg:hidden space-y-2">
+          <div className="bg-(--bg-surface) border border-(--border-hairline) rounded-xl overflow-hidden">
+            <div className="flex items-stretch">
               <button
-                key={ch.chapterIndex}
                 type="button"
-                onClick={() => setSelectedChapter(ch.chapterIndex)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  isActive
-                    ? 'bg-(--accent-soft) border-(--accent-border) text-(--accent-text)'
-                    : 'bg-(--bg-surface) border-(--border-hairline) text-(--text-secondary)'
-                }`}
+                onClick={() => setMobileChaptersOpen((prev) => !prev)}
+                aria-expanded={mobileChaptersOpen}
+                className="flex-1 min-w-0 px-3.5 py-3 text-left flex items-center justify-between gap-2.5 hover:bg-(--bg-subtle)/60 transition-colors"
               >
-                {isGeneratingThis ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-(--accent)" />
-                ) : isCached ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-(--accent)" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wide text-(--accent-text) tabular-nums">
+                      {sourceType === 'topic' ? 'Module' : 'Chapter'} {activePosition + 1} of{' '}
+                      {outlineData.chapters.length}
+                    </span>
+                    {activeChapter && noteMap.has(activeChapter.chapterIndex) && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium px-1.5 py-0.5 rounded bg-(--accent-soft) text-(--accent-text)">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Ready
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13.5px] font-semibold text-(--text-primary) truncate">
+                    {activeChapter?.title}
+                  </p>
+                </div>
+                {mobileChaptersOpen ? (
+                  <ChevronUp className="w-4.5 h-4.5 text-(--text-muted) shrink-0" />
                 ) : (
-                  <span className="w-2 h-2 rounded-full border border-(--border-strong)" />
+                  <ChevronDown className="w-4.5 h-4.5 text-(--text-muted) shrink-0" />
                 )}
-                <span className="font-mono">
-                  {sourceType === 'topic' ? 'Mod' : 'Ch'} {ch.chapterIndex + 1}
-                </span>
               </button>
-            );
-          })}
+
+              {outlineData.chapters.length > 1 && (
+                <div className="flex items-center border-l border-(--border-hairline) shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Previous chapter"
+                    disabled={activePosition <= 0}
+                    onClick={() => {
+                      const prev = outlineData.chapters[activePosition - 1];
+                      if (prev) {
+                        setSelectedChapter(prev.chapterIndex);
+                        setMobileChaptersOpen(false);
+                      }
+                    }}
+                    className="h-full px-2.5 text-(--text-secondary) hover:bg-(--bg-subtle) disabled:opacity-30 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next chapter"
+                    disabled={activePosition >= outlineData.chapters.length - 1}
+                    onClick={() => {
+                      const next = outlineData.chapters[activePosition + 1];
+                      if (next) {
+                        setSelectedChapter(next.chapterIndex);
+                        setMobileChaptersOpen(false);
+                      }
+                    }}
+                    className="h-full px-2.5 border-l border-(--border-hairline) text-(--text-secondary) hover:bg-(--bg-subtle) disabled:opacity-30 transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {mobileChaptersOpen && (
+              <div className="border-t border-(--border-hairline) divide-y divide-(--border-hairline) max-h-72 overflow-y-auto bg-(--bg-app)/60">
+                {outlineData.chapters.map((ch) => {
+                  const isActive = activeChapter?.chapterIndex === ch.chapterIndex;
+                  const isCached = noteMap.has(ch.chapterIndex);
+                  const isGeneratingThis = generatingChapter === ch.chapterIndex;
+                  const idxLabel = String(ch.chapterIndex + 1).padStart(2, '0');
+
+                  return (
+                    <button
+                      key={ch.chapterIndex}
+                      type="button"
+                      onClick={() => {
+                        setSelectedChapter(ch.chapterIndex);
+                        setMobileChaptersOpen(false);
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-3 transition-colors ${
+                        isActive
+                          ? 'bg-(--accent-soft) text-(--text-primary)'
+                          : 'text-(--text-secondary) hover:bg-(--bg-subtle)'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`font-mono text-[11px] pt-0.5 shrink-0 tabular-nums ${
+                            isActive ? 'text-(--accent-text) font-semibold' : 'text-(--text-muted)'
+                          }`}
+                        >
+                          {idxLabel}
+                        </span>
+                        <div className="min-w-0">
+                          <p
+                            className={`text-[13px] leading-snug ${
+                              isActive ? 'font-semibold text-(--text-primary)' : 'font-medium'
+                            }`}
+                          >
+                            {ch.title}
+                          </p>
+                          {sourceType !== 'topic' && (
+                            <p className="font-mono text-[10.5px] text-(--text-muted) mt-0.5">
+                              {formatUnitRange(ch)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="pt-0.5 shrink-0">
+                        {isGeneratingThis ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-(--accent)" />
+                        ) : isCached ? (
+                          <CheckCircle2 className="w-4 h-4 text-(--accent)" />
+                        ) : (
+                          <span className="block w-3.5 h-3.5 rounded-full border border-(--border-strong)" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Desktop Editorial Chapter Rail */}
@@ -484,7 +571,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
           <div className="space-y-0.5">
             {outlineData.chapters.map((ch) => {
               const isActive = activeChapter?.chapterIndex === ch.chapterIndex;
-              const isCached = noteMap.has(`${ch.chapterIndex}:${depth}`);
+              const isCached = noteMap.has(ch.chapterIndex);
               const isGeneratingThis = generatingChapter === ch.chapterIndex;
               const idxLabel = String(ch.chapterIndex + 1).padStart(2, '0');
 
@@ -599,7 +686,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
                   <div className="py-16 text-center space-y-3">
                     <Loader2 className="w-7 h-7 animate-spin text-(--accent) mx-auto" />
                     <p className="text-sm font-semibold text-(--text-primary)">
-                      Generating {depth === 'quick' ? 'Quick Revision' : 'Detailed'} notes &amp; visual workflow...
+                      Generating study notes &amp; visual workflow...
                     </p>
                     <p className="text-xs text-(--text-muted)">
                       {sourceType === 'topic'
@@ -656,7 +743,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
                     {activeNote.markdownNotes && (
                       <div className="space-y-3">
                         <h4 className="font-display text-lg font-semibold text-(--text-primary) flex items-center gap-2">
-                          <Sparkles className="w-4.5 h-4.5 text-(--accent)" />
+                          <BookOpen className="w-4.5 h-4.5 text-(--accent)" />
                           Structured Study Notes
                         </h4>
                         <MarkdownRenderer content={activeNote.markdownNotes} />
@@ -716,7 +803,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
                                   {item.language || 'text'}
                                 </span>
                               </div>
-                              <pre className="p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
+                              <pre className="p-4 text-xs font-mono text-slate-100 overflow-x-auto leading-relaxed">
                                 <code>{item.content}</code>
                               </pre>
                             </div>
@@ -826,11 +913,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
                       </div>
                     )}
                     <p className="text-sm text-(--text-secondary) max-w-md mx-auto mb-5 leading-relaxed">
-                      Generate{' '}
-                      <span className="font-semibold text-(--text-primary)">
-                        {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
-                      </span>{' '}
-                      notes with visual diagrams where helpful. Once generated, it is cached in MongoDB.
+                      Generate detailed study notes with visual diagrams where helpful. Once generated, they are saved in MongoDB for instant access.
                     </p>
                     <button
                       type="button"
@@ -838,7 +921,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
                       onClick={() => handleGenerateChapter(activeChapter.chapterIndex, false)}
                       className="inline-flex items-center gap-2 px-5 py-2.5 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
                     >
-                      <Sparkles className="w-4 h-4" />
+                      <PenLine className="w-4 h-4" />
                       {generatingChapter !== null
                         ? 'Generating another chapter...'
                         : 'Generate Chapter Notes'}
@@ -855,18 +938,14 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
       <Modal
         isOpen={confirmBatchOpen}
         onClose={() => setConfirmBatchOpen(false)}
-        title={`Generate ${pendingChaptersForDepth.length} Pending ${sourceType === 'topic' ? 'Modules' : 'Chapters'}?`}
+        title={`Generate ${pendingChapters.length} Pending ${sourceType === 'topic' ? 'Modules' : 'Chapters'}?`}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
           <p className="text-sm text-(--text-secondary) leading-relaxed">
-            This will sequentially generate{' '}
+            This will sequentially generate study notes for all{' '}
             <span className="font-semibold text-(--text-primary)">
-              {depth === 'quick' ? 'Quick Revision' : 'Detailed Study Guide'}
-            </span>{' '}
-            notes for all{' '}
-            <span className="font-semibold text-(--text-primary)">
-              {pendingChaptersForDepth.length}
+              {pendingChapters.length}
             </span>{' '}
             remaining {sourceType === 'topic' ? 'modules' : 'chapters'} using Gemini API quota. You can stop anytime.
           </p>
@@ -887,7 +966,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg"
             >
               <Play className="w-3.5 h-3.5" />
-              Start Batch ({pendingChaptersForDepth.length})
+              Start Batch ({pendingChapters.length})
             </button>
           </div>
         </div>
@@ -958,7 +1037,7 @@ const StudyNotesTab = ({ documentId, documentTitle, sourceType = 'pdf', onSwitch
               {generatingPractice ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Sparkles className="w-4 h-4" />
+                <PenLine className="w-4 h-4" />
               )}
               {generatingPractice ? 'Generating...' : 'Generate'}
             </button>

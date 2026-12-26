@@ -8,8 +8,8 @@ import {
   ArrowRight,
   FileText,
   Images,
+  Compass,
   Loader2,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
@@ -29,7 +29,7 @@ const formatFileSize = (bytes) => {
 const SOURCE_TABS = [
   { id: 'pdf', label: 'PDF', fullLabel: 'PDF Document', icon: FileText },
   { id: 'images', label: 'Photos', fullLabel: 'Photos of Notes', icon: Images },
-  { id: 'topic', label: 'Topic', fullLabel: 'From a Topic', icon: Sparkles },
+  { id: 'topic', label: 'Topic', fullLabel: 'From a Topic', icon: Compass },
 ];
 
 const LEVEL_OPTIONS = [
@@ -267,7 +267,7 @@ const CreateStudySetModal = ({ isOpen, onClose, initialTab = 'pdf', onCreated })
               type="text"
               value={pdfTitle}
               onChange={(e) => setPdfTitle(e.target.value)}
-              placeholder="e.g., Operating Systems Notes"
+              placeholder="e.g., Science Chapter 5 Notes"
               className={inputClass}
               required
             />
@@ -339,7 +339,7 @@ const CreateStudySetModal = ({ isOpen, onClose, initialTab = 'pdf', onCreated })
               type="text"
               value={imagesTitle}
               onChange={(e) => setImagesTitle(e.target.value)}
-              placeholder="e.g., DBMS Lecture Notebook Photos"
+              placeholder="e.g., Maths Class Notebook"
               className={inputClass}
               required
             />
@@ -462,7 +462,7 @@ const CreateStudySetModal = ({ isOpen, onClose, initialTab = 'pdf', onCreated })
               type="text"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="e.g., HTTP Caching & CDNs, OS Deadlocks, SQL Indexing"
+              placeholder="e.g., Profit & Loss or Solar System"
               className={inputClass}
               required
             />
@@ -522,7 +522,7 @@ const CreateStudySetModal = ({ isOpen, onClose, initialTab = 'pdf', onCreated })
               rows={2}
               value={focusNotes}
               onChange={(e) => setFocusNotes(e.target.value)}
-              placeholder="e.g., Focus on real-world examples and common interview trade-offs"
+              placeholder="e.g., Use simple words and solved examples"
               maxLength={400}
               className="w-full p-3 border border-(--border-strong) rounded-lg bg-(--bg-app) text-(--text-primary) placeholder:text-(--text-muted) text-sm focus:outline-none focus:border-(--accent) focus:ring-3 focus:ring-(--accent)/15 focus:bg-(--bg-surface) transition-all resize-none"
             />
@@ -553,8 +553,8 @@ const CreateStudySetModal = ({ isOpen, onClose, initialTab = 'pdf', onCreated })
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
                   Create Study Pack
+                  <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>

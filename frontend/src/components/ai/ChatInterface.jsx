@@ -3,7 +3,7 @@ import aiService from '../../services/aiService';
 import MarkdownRenderer from '../common/MarkdownRenderer';
 import Spinner from '../common/Spinner';
 import toast from 'react-hot-toast';
-import { Send, MessageSquare, Sparkles, User, Loader2 } from 'lucide-react';
+import { Send, MessageSquare, GraduationCap, User, Loader2 } from 'lucide-react';
 
 const ChatInterface = ({ documentId, sourceType = 'pdf' }) => {
   const [messages, setMessages] = useState([]);
@@ -84,7 +84,7 @@ const ChatInterface = ({ documentId, sourceType = 'pdf' }) => {
               <div key={idx} className={`flex items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
                 {!isUser && (
                   <div className="w-8 h-8 rounded-lg bg-(--accent-soft) border border-(--accent-border) flex items-center justify-center text-(--accent) shrink-0">
-                    <Sparkles className="w-4 h-4" />
+                    <GraduationCap className="w-4 h-4" />
                   </div>
                 )}
                 <div
@@ -130,7 +130,7 @@ const ChatInterface = ({ documentId, sourceType = 'pdf' }) => {
         {sending && (
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-(--accent-soft) border border-(--accent-border) flex items-center justify-center text-(--accent) shrink-0">
-              <Sparkles className="w-4 h-4" />
+              <GraduationCap className="w-4 h-4" />
             </div>
             <div className="bg-(--bg-app) border border-(--border-hairline) rounded-2xl px-4 py-3 flex items-center gap-2 text-sm text-(--text-muted)">
               <Loader2 className="w-4 h-4 animate-spin text-(--accent)" />

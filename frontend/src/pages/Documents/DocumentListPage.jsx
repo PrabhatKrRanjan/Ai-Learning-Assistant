@@ -11,7 +11,7 @@ import moment from 'moment';
 import {
   FileText,
   Images,
-  Sparkles,
+  Compass,
   Plus,
   Trash2,
   BookOpen,
@@ -52,7 +52,7 @@ const statusConfig = {
 const sourceConfig = {
   pdf: { label: 'PDF', icon: FileText },
   images: { label: 'PHOTOS', icon: Images },
-  topic: { label: 'TOPIC', icon: Sparkles },
+  topic: { label: 'TOPIC', icon: Compass },
 };
 
 const DocumentListPage = () => {

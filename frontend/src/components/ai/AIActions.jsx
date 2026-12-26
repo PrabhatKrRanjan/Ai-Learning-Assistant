@@ -4,7 +4,7 @@ import MarkdownRenderer from '../common/MarkdownRenderer';
 import Modal from '../common/Modal';
 import toast from 'react-hot-toast';
 import {
-  Sparkles,
+  NotebookPen,
   BookOpen,
   Lightbulb,
   Loader2,
@@ -228,7 +228,7 @@ const AIActions = ({ documentId, sourceType = 'pdf', onHistoryCountChange }) => 
       <div className="bg-(--bg-surface) border border-(--border-hairline) rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-10 h-10 rounded-lg bg-(--accent-soft) border border-(--accent-border) flex items-center justify-center text-(--accent)">
-            <Sparkles className="w-5 h-5" />
+            <NotebookPen className="w-5 h-5" />
           </div>
           <div>
             <h3 className="font-display text-lg font-semibold text-(--text-primary)">AI Actions</h3>
@@ -287,7 +287,7 @@ const AIActions = ({ documentId, sourceType = 'pdf', onHistoryCountChange }) => 
                 type="text"
                 value={concept}
                 onChange={(e) => setConcept(e.target.value)}
-                placeholder="e.g., Virtual Memory, Deadlock, Normalization..."
+                placeholder="e.g., Profit & Loss or Photosynthesis"
                 className="flex-1 h-11 px-3.5 border border-(--border-strong) rounded-lg bg-(--bg-surface) text-(--text-primary) placeholder:text-(--text-muted) text-sm focus:outline-none focus:border-(--accent) focus:ring-3 focus:ring-(--accent)/15 transition-all"
               />
               <button

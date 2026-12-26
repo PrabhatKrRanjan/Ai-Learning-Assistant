@@ -72,7 +72,7 @@ const RegisterPage = () => {
                 if (error) setError('');
               }}
               className="w-full h-12 pl-11 pr-4 border border-(--border-strong) rounded-xl bg-(--bg-app) text-(--text-primary) placeholder:text-(--text-muted) text-[15px] focus:outline-none focus:border-(--accent) focus:ring-3 focus:ring-(--accent)/15 focus:bg-(--bg-surface) transition-all"
-              placeholder="johndoe"
+              placeholder="Enter your name"
               autoComplete="username"
             />
           </div>

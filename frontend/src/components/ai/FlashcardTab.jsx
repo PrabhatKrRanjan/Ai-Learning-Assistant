@@ -7,7 +7,7 @@ import Modal from '../common/Modal';
 import EmptyState from '../common/EmptyState';
 import toast from 'react-hot-toast';
 import moment from 'moment';
-import { BookOpen, Sparkles, Trash2, ArrowRight, Loader2, Star, CheckCircle2 } from 'lucide-react';
+import { BookOpen, Plus, Trash2, ArrowRight, Loader2, Star, CheckCircle2 } from 'lucide-react';
 
 const FlashcardTab = ({ documentId }) => {
   const [sets, setSets] = useState([]);
@@ -82,7 +82,7 @@ const FlashcardTab = ({ documentId }) => {
           onClick={() => setIsGenerateOpen(true)}
           className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg transition-colors"
         >
-          <Sparkles className="w-4 h-4" />
+          <Plus className="w-4 h-4" />
           Generate Flashcards
         </button>
       </div>
@@ -219,7 +219,7 @@ const FlashcardTab = ({ documentId }) => {
               disabled={generating}
               className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-semibold rounded-lg disabled:opacity-50"
             >
-              {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               {generating ? 'Generating...' : 'Generate'}
             </button>
           </div>
