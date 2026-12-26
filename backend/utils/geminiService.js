@@ -136,7 +136,7 @@ const isMermaidComplete = (code, diagramType) => {
  * Plain-text fallback generator for a single diagram when JSON-mode output truncates
  * or fails structural validation (avoids JSON string-escaping pitfalls completely).
  */
-const repairDiagramPlainText = async (diagram, chapterText, chapterMeta, isQuick) => {
+const repairDiagramPlainText = async (diagram, chapterText, chapterMeta) => {
     const walkthroughText = Array.isArray(diagram?.walkthrough) && diagram.walkthrough.length > 0
         ? diagram.walkthrough.map((s, i) => `${i + 1}. ${s}`).join('\n')
         : '';
@@ -148,7 +148,7 @@ Diagram type: ${diagram?.diagramType || 'flowchart'} (prefer "flowchart TD" if f
 Goal: ${diagram?.caption || `Illustrate the key concepts of ${chapterMeta.title}.`}
 ${walkthroughText ? `\nWalkthrough steps to illustrate:\n${walkthroughText}\n` : ''}
 Requirements:
-- Include ${isQuick ? '7-12' : '10-18'} informative nodes with concise parenthetical details.
+- Include 10-18 informative nodes with concise parenthetical details.
 - For flowcharts, group logical layers using "subgraph id[Group Title]" and close EVERY subgraph with "end".
 - Label meaningful edges (e.g., A -->|action or condition| B) and use decision diamonds D{Condition?} where branching occurs.
 - Do NOT put double quotes inside labels unless strictly valid, and never leave any line incomplete.
@@ -338,9 +338,9 @@ Diagram Quality Rules (CRITICAL):
   3. LABEL EVERY meaningful transition/arrow with the trigger, condition, or action (e.g., A -->|"dispatch: load PCB"| B, or C -->|"I/O request"| D).
   4. Use decision diamonds {"Condition?"} with clear Yes/No branches where the workflow branches or loops.
   5. Include concise parenthetical context inside key nodes (e.g., PCB["Process Control Block (PID, registers, memory map)"]).
-  6. Aim for ${isQuick ? '7-12' : '10-20'} informative, well-organized nodes — detailed enough to truly explain the concept while staying clean and readable.
+  6. Aim for 10-20 informative, well-organized nodes — detailed enough to truly explain the concept while staying clean and readable.
   7. You may enrich connecting details (standard triggers, roles, or concise context) using your subject expertise so the workflow makes complete sense, while staying strictly faithful to the chapter's core facts.
-- Always provide a crisp 1-line "caption" AND a "walkthrough" array of ${isQuick ? '3-4' : '4-6'} concise step-by-step sentences (NO leading numbers like "1." — the UI numbers them automatically) explaining how to read and trace the diagram from start to finish (if diagrams is [], omit them).
+- Always provide a crisp 1-line "caption" AND a "walkthrough" array of 4-6 concise step-by-step sentences (NO leading numbers like "1." — the UI numbers them automatically) explaining how to read and trace the diagram from start to finish (if diagrams is [], omit them).
 
 Mermaid Syntax Rules (STRICT — prevents JSON truncation & render errors):
 - Do NOT wrap mermaidCode in triple backticks or markdown fences.
@@ -458,7 +458,7 @@ ${chapterText.substring(0, 120000)}`;
                           .slice(0, 8),
                       mermaidCode: stripMermaidFences(d?.mermaidCode),
                   }))
-                  .slice(0, isQuick ? 1 : 2)
+                  .slice(0, 2)
             : [];
 
         const validatedDiagrams = [];
@@ -473,8 +473,7 @@ ${chapterText.substring(0, 120000)}`;
             const repairedCode = await repairDiagramPlainText(
                 diagram,
                 chapterText,
-                chapterMeta,
-                isQuick
+                chapterMeta
             );
             if (repairedCode) {
                 validatedDiagrams.push({ ...diagram, mermaidCode: repairedCode });

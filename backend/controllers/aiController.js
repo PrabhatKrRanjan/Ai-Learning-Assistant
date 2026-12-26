@@ -186,7 +186,7 @@ export const generateChapterNote = async (req, res, next) => {
             });
         }
 
-        const generated = await geminiService.generateChapterNotes(chapterText, chapter, safeDepth);
+        const generated = await geminiService.generateChapterNotes(chapterText, chapter);
 
         const note = await StudyNote.findOneAndUpdate(
             {
