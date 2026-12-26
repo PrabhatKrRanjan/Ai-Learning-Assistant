@@ -318,21 +318,16 @@ ${outlineText.substring(0, 100000)}`;
  * Pass 2: Generate structured chapter-wise study notes with Mermaid diagrams.
  * @param {string} chapterText - Full text for the target chapter
  * @param {{title: string, startPage: number, endPage: number, chapterIndex: number}} chapterMeta
- * @param {'quick' | 'detailed'} depth
  */
-export const generateChapterNotes = async (chapterText, chapterMeta, depth = 'detailed') => {
-    const isQuick = depth === 'quick';
-    const diagramRule = isQuick
-        ? 'Generate 0 or 1 diagram. ONLY include a diagram if a visual clearly improves understanding of a workflow, architecture, or lifecycle; otherwise return [].'
-        : 'Generate 0 to 2 diagrams. ONLY include a diagram when a visual genuinely clarifies a workflow, system architecture, lifecycle, sequence, hierarchy, or interaction — if the chapter is pure prose, history, or isolated trivia where a diagram adds no real value, return [].';
-    const detailInstruction = isQuick
-        ? 'Keep everything crisp and high-yield for fast last-minute revision (concise overview, 3-5 key concepts, 4-6 recap bullets, 3-4 exam tips, concise markdownNotes).'
-        : 'Produce a thorough, well-structured, textbook-quality study guide that makes complex ideas easy to learn and remember (clear markdownNotes with headings/tables/bullet lists, 5-10 key concepts with real examples, relevant formulasOrCode if present, memorable mnemonics, practical examTips, and 6-10 quickRecap bullets).';
+export const generateChapterNotes = async (chapterText, chapterMeta) => {
+    const diagramRule =
+        'Generate 0 to 2 diagrams. ONLY include a diagram when a visual genuinely clarifies a workflow, system architecture, lifecycle, sequence, hierarchy, or interaction — if the chapter is pure prose, history, or isolated trivia where a diagram adds no real value, return [].';
+    const detailInstruction =
+        'Produce a thorough, well-structured, textbook-quality study guide that makes complex ideas easy to learn and remember (clear markdownNotes with headings/tables/bullet lists, 5-10 key concepts with real examples, relevant formulasOrCode if present, memorable mnemonics, practical examTips, and 6-10 quickRecap bullets).';
 
     const prompt = `You are an expert educator creating visual, memorable study notes for a single chapter of a book/document.
 
 Chapter: ${chapterMeta.title} (Pages ${chapterMeta.startPage}-${chapterMeta.endPage})
-Mode: ${isQuick ? 'Quick Revision' : 'Detailed Study Guide'}
 ${detailInstruction}
 
 Diagram Quality Rules (CRITICAL):

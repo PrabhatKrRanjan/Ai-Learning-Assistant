@@ -67,7 +67,7 @@ const studyNoteSchema = new mongoose.Schema(
         },
         depth: {
             type: String,
-            enum: ['quick', 'detailed'],
+            enum: ['detailed'],
             default: 'detailed',
         },
         overview: {

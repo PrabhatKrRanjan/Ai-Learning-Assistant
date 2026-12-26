@@ -128,7 +128,7 @@ export const generateOutline = async (req, res, next) => {
  */
 export const generateChapterNote = async (req, res, next) => {
     try {
-        const { documentId, chapterIndex, depth = 'detailed', force = false } = req.body;
+        const { documentId, chapterIndex, force = false } = req.body;
 
         if (!documentId || chapterIndex === undefined || chapterIndex === null) {
             return res.status(400).json({
@@ -138,7 +138,7 @@ export const generateChapterNote = async (req, res, next) => {
             });
         }
 
-        const safeDepth = depth === 'quick' ? 'quick' : 'detailed';
+        // Always store one detailed guide per chapter (avoids duplicate token usage)
         const idx = Number(chapterIndex);
 
         const document = await findReadyDocument(documentId, req.user._id);
@@ -165,7 +165,7 @@ export const generateChapterNote = async (req, res, next) => {
                 userId: req.user._id,
                 documentId: document._id,
                 chapterIndex: idx,
-                depth: safeDepth,
+                depth: 'detailed',
             });
             if (existing) {
                 return res.status(200).json({
@@ -193,7 +193,7 @@ export const generateChapterNote = async (req, res, next) => {
                 userId: req.user._id,
                 documentId: document._id,
                 chapterIndex: idx,
-                depth: safeDepth,
+                depth: 'detailed',
             },
             {
                 userId: req.user._id,
@@ -202,7 +202,7 @@ export const generateChapterNote = async (req, res, next) => {
                 title: chapter.title,
                 startPage: chapter.startPage,
                 endPage: chapter.endPage,
-                depth: safeDepth,
+                depth: 'detailed',
                 ...generated,
                 generatedAt: new Date(),
             },
@@ -249,7 +249,8 @@ export const getStudyNotes = async (req, res, next) => {
         const notes = await StudyNote.find({
             userId: req.user._id,
             documentId: document._id,
-        }).sort({ chapterIndex: 1, depth: 1 });
+            depth: 'detailed',
+        }).sort({ chapterIndex: 1 });
 
         const sourceType = document.sourceType || 'pdf';
         const hasRealPages =
