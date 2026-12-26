@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import sendEmail from '../utils/sendEmail.js';
+import { buildWelcomeEmail, buildResetPasswordEmail } from '../utils/emailTemplates.js';
 import getFrontendUrl from '../utils/getFrontendUrl.js';
 
 
@@ -12,13 +13,6 @@ const generateToken = (id) => {
         expiresIn: process.env.JWT_EXPIRE || "7d",
     });
 };
-
-const escapeHtml = (value) =>
-    String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
 
 // @desc    Register new User
 // @route   POST /api/auth/register
@@ -47,42 +41,31 @@ export const register = async (req, res, next) => {
         }
 
         // Create user
-        const user = await User.create({ username, email, password});
+        const user = await User.create({ username, email, password });
 
-        // Send welcome email (non-fatal so temporary SMTP issues don't block signup)
-        const frontendUrl = getFrontendUrl(req);
-        const loginUrl = frontendUrl ? `${frontendUrl}/login` : '';
+        // Generate Token immediately so signup never waits on email delivery
+        const token = generateToken(user._id);
+
+        // Send welcome email asynchronously in the background
+        let frontendUrl = null;
         try {
-            await sendEmail({
-                to: user.email,
-                subject: 'Welcome to AI Learning Assistant!',
-                text: `Hi ${user.username},\n\nWelcome to AI Learning Assistant! Your account has been created successfully.\n${loginUrl ? `\nSign in to get started: ${loginUrl}\n` : ''}\nUpload any PDF to generate chapter-wise study notes, diagrams, flashcards, quizzes, and chat with your documents.\n\nHappy learning!\nAI Learning Assistant`,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
-                        <h2 style="color: #0f172a; margin-top: 0;">Welcome to AI Learning Assistant, ${escapeHtml(user.username)}!</h2>
-                        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
-                            Your account has been created successfully. You can now upload PDFs to generate chapter-wise study notes, visual diagrams, flashcards, quizzes, and chat with your study material.
-                        </p>
-                        ${loginUrl ? `
-                        <a href="${loginUrl}" style="display: inline-block; margin: 16px 0; padding: 12px 24px; background: linear-gradient(to right, #10b981, #14b8a6); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 10px;">
-                            Sign in to get started
-                        </a>` : ''}
-                        <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
-                            If you did not create this account, please ignore this email.
-                        </p>
-                    </div>
-                `,
-            });
-        } catch (emailErr) {
-            console.error('Welcome email send error:', emailErr.message);
+            frontendUrl = getFrontendUrl(req);
+        } catch (urlErr) {
+            console.error('Welcome email frontend URL error:', urlErr.message);
         }
+        const loginUrl = frontendUrl ? `${frontendUrl}/login` : '';
+        const welcomeEmail = buildWelcomeEmail({ username: user.username, loginUrl });
 
-        //Generate Token
-        const token = generateToken(user._id)
+        sendEmail({
+            to: user.email,
+            ...welcomeEmail,
+        }).catch((emailErr) => {
+            console.error('Welcome email send error:', emailErr.message);
+        });
 
         res.status(201).json({
             success: true,
-            message: "User registered successfully",
+            message: "Account created successfully! A welcome email is on the way.",
             data: {
                 user: {
                     id: user._id,
@@ -324,29 +307,12 @@ export const forgotPassword = async (req, res, next) => {
         }
         const resetUrl = `${frontendUrl}/reset-password/${rawToken}`;
 
+        const resetEmail = buildResetPasswordEmail({ username: user.username, resetUrl });
+
         try {
             await sendEmail({
                 to: user.email,
-                subject: 'Reset your AI Learning Assistant password',
-                text: `You requested a password reset. Open this link within 15 minutes to reset your password:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
-                html: `
-                    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
-                        <h2 style="color: #0f172a; margin-top: 0;">Reset your password</h2>
-                        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
-                            You requested a password reset for your <strong>AI Learning Assistant</strong> account.
-                            Click the button below to choose a new password. This link expires in <strong>15 minutes</strong>.
-                        </p>
-                        <a href="${resetUrl}" style="display: inline-block; margin: 16px 0; padding: 12px 24px; background: linear-gradient(to right, #10b981, #14b8a6); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 10px;">
-                            Reset Password
-                        </a>
-                        <p style="color: #64748b; font-size: 12px; word-break: break-all;">
-                            Or copy this link: ${resetUrl}
-                        </p>
-                        <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
-                            If you did not request this, you can safely ignore this email.
-                        </p>
-                    </div>
-                `,
+                ...resetEmail,
             });
         } catch (emailErr) {
             user.resetPasswordToken = null;

@@ -1,22 +1,27 @@
 import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { BookMarked, BrainCircuit, Moon, Network, Sparkles, Sun } from 'lucide-react';
+import { BookMarked, BrainCircuit, MessageSquare, Moon, Network, Sparkles, Sun } from 'lucide-react';
 
 const HIGHLIGHTS = [
   {
     icon: BookMarked,
-    title: 'Chapter-wise study guides',
-    description: 'Upload PDFs, snap note photos, or start from any topic.',
+    title: 'PDFs, note photos & topics',
+    description: 'Upload PDFs, OCR handwritten photos, or start from any topic.',
   },
   {
     icon: Network,
-    title: 'Interactive visual diagrams',
-    description: 'Detailed Mermaid workflows and step-by-step walkthroughs.',
+    title: 'Chapter notes & Mermaid diagrams',
+    description: 'Structured summaries, formulas, exam tips, and booklet export.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Grounded chat & saved AI actions',
+    description: 'Ask with page citations, summarize, explain concepts, and save history.',
   },
   {
     icon: Sparkles,
-    title: 'Active recall & exam prep',
-    description: 'Chapter-scoped quizzes, flashcards, and grounded chat.',
+    title: 'Flashcards, quizzes & progress',
+    description: 'Active recall decks, graded quizzes, and a 10-week study heatmap.',
   },
 ];
 
@@ -50,7 +55,7 @@ const AuthLayout = ({ title, subtitle, children, footer }) => {
               Read deeply. Learn visually. Remember longer.
             </h2>
             <p className="text-[15px] text-emerald-100/75 leading-relaxed max-w-md">
-              Turn dense PDFs, handwritten notebook photos, or any single topic into structured study notes, diagrams, and practice sets.
+              One focused studio for PDFs, handwritten note photos, and topic guides — complete with visual diagrams, grounded chat, flashcards, and graded quizzes.
             </p>
           </div>
 

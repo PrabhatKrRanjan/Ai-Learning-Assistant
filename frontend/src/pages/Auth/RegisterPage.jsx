@@ -31,8 +31,8 @@ const RegisterPage = () => {
 
     setLoading(true);
     try {
-      await authService.register(username, email, password);
-      toast.success('Registration successful! Please sign in.');
+      const res = await authService.register(username, email, password);
+      toast.success(res.message || 'Account created successfully! Please sign in.');
       navigate('/login');
     } catch (err) {
       const message = err.message || err.error || 'Failed to register. Please try again.';
